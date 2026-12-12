@@ -20,17 +20,16 @@ data class PeriodStats(
     val unlocks: Int,
     val unlockedMinutes: Int
 ) {
-    val attemptsLabel: String get() = if (attempts == 1) "time stopped" else "times stopped"
+    /** "time you paused" / "times you paused" — followed by the period, e.g. " today". */
+    val pausedLabel: String get() = if (attempts == 1) "time you paused" else "times you paused"
 
-    val detail: String get() = buildString {
-        append(
-            if (attempts == 0) "Nothing blocked yet"
-            else "≈ ${formatMinutes(estimatedSavedMs / 60_000)} saved (estimate)"
-        )
-        if (unlocks > 0) {
-            append("\nUnlocked ${unlocks}× · ${formatMinutes(unlockedMinutes.toLong())}")
-        }
-    }
+    /** Clearly an estimate: 15 min per pause, counted at most once per 15 min. */
+    val savedChip: String get() = "≈ ${formatMinutes(estimatedSavedMs / 60_000)} back · estimate"
+
+    /** Time the user chose to give themselves; null when there was none. */
+    val unlockLine: String? get() =
+        if (unlocks == 0) null
+        else "You unlocked ${unlocks}× · ${formatMinutes(unlockedMinutes.toLong())}"
 }
 
 object Stats {
@@ -52,5 +51,8 @@ object Stats {
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }
 
-fun formatMinutes(totalMin: Long): String =
-    if (totalMin < 60) "${totalMin} min" else "${totalMin / 60}h ${totalMin % 60}m"
+fun formatMinutes(totalMin: Long): String = when {
+    totalMin < 60 -> "$totalMin min"
+    totalMin % 60 == 0L -> "${totalMin / 60} h"
+    else -> "${totalMin / 60} h ${totalMin % 60} min"
+}

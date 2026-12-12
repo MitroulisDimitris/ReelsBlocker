@@ -2,257 +2,255 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F2F0EB">
+    android:background="@color/rb_ground">
 
-    <!-- Step 0: Stats screen (always visible unless replaced by breathing/form) -->
-    <LinearLayout
+    <!-- Step 0: the block screen -->
+    <ScrollView
         android:id="@+id/layout_stats"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="32dp">
+        android:fillViewport="true"
+        android:overScrollMode="never">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Reels are blocked"
-            android:textSize="22sp"
-            android:textColor="#1A1A18"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="How often the block has stopped you"
-            android:textSize="14sp"
-            android:textColor="#6B6B67"
-            android:layout_marginBottom="40dp" />
-
-        <!-- Today stat -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#FFFFFF"
-            android:padding="24dp"
-            android:layout_marginBottom="12dp">
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="16dp">
+
+            <ImageView
+                android:id="@+id/img_scene"
+                android:layout_width="match_parent"
+                android:layout_height="170dp"
+                android:background="@drawable/bg_card"
+                android:contentDescription="A quiet forest clearing"
+                android:scaleType="centerCrop"
+                android:src="@drawable/forest_scene" />
 
             <TextView
+                style="@style/Rb.Title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="TODAY"
-                android:textSize="11sp"
-                android:letterSpacing="0.1"
-                android:textColor="#9B9B97" />
+                android:layout_marginTop="24dp"
+                android:text="Let’s skip this one" />
+
+            <TextView
+                style="@style/Rb.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Reels will still be there later. This moment is yours." />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                style="@style/Rb.Card"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:baselineAligned="true">
+                android:layout_marginTop="22dp"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_attempts_today"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="0"
-                    android:textSize="48sp"
-                    android:textColor="#1A1A18"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tv_attempts_today"
+                        style="@style/Rb.Number"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0" />
+
+                    <TextView
+                        android:id="@+id/tv_attempts_label_today"
+                        style="@style/Rb.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:text="times you paused today" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tv_chip_week"
+                        style="@style/Rb.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="0 in 7 days" />
+
+                    <TextView
+                        android:id="@+id/tv_chip_saved"
+                        style="@style/Rb.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="≈ 0 min back · estimate" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/tv_attempts_label_today"
+                    android:id="@+id/tv_detail_today"
+                    style="@style/Rb.Small"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:text="times stopped"
-                    android:textSize="15sp"
-                    android:textColor="#6B6B67" />
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone" />
             </LinearLayout>
 
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="24dp" />
+
             <TextView
-                android:id="@+id/tv_detail_today"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/btn_turn_back"
+                style="@style/Rb.Button.Primary"
+                android:layout_width="match_parent"
+                android:text="Turn back" />
+
+            <TextView
+                android:id="@+id/btn_unlock"
+                style="@style/Rb.Button.Outline"
+                android:layout_width="match_parent"
+                android:layout_marginTop="10dp"
+                android:text="I have a reason to watch" />
+
+            <TextView
+                android:id="@+id/btn_struggling"
+                style="@style/Rb.Button.Text"
+                android:layout_width="match_parent"
                 android:layout_marginTop="4dp"
-                android:text=""
-                android:textSize="13sp"
-                android:lineSpacingExtra="2dp"
-                android:textColor="#9B9B97" />
+                android:text="Having a hard moment? Note it" />
         </LinearLayout>
+    </ScrollView>
 
-        <!-- Last 7 days stat -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#FFFFFF"
-            android:padding="24dp"
-            android:layout_marginBottom="40dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="LAST 7 DAYS"
-                android:textSize="11sp"
-                android:letterSpacing="0.1"
-                android:textColor="#9B9B97" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:baselineAligned="true">
-
-                <TextView
-                    android:id="@+id/tv_attempts_week"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0"
-                    android:textSize="36sp"
-                    android:textColor="#1A1A18"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_attempts_label_week"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:text="times stopped"
-                    android:textSize="15sp"
-                    android:textColor="#6B6B67" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tv_detail_week"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text=""
-                android:textSize="13sp"
-                android:lineSpacingExtra="2dp"
-                android:textColor="#9B9B97" />
-        </LinearLayout>
-
-        <!-- Intention unlock button (hidden in FULL_BLOCK mode) -->
-        <Button
-            android:id="@+id/btn_unlock"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="I have a specific reason to watch"
-            android:textSize="15sp"
-            android:backgroundTint="#1A1A18"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="16dp" />
-
-        <!-- Struggling tap — no dismiss, just logs -->
-        <TextView
-            android:id="@+id/btn_struggling"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="I'm struggling with this block"
-            android:textSize="13sp"
-            android:textColor="#9B9B97"
-            android:padding="12dp" />
-
-    </LinearLayout>
-
-    <!-- Step 1: Breathing container (shown by OverlayService) -->
+    <!-- Step 1: breathing pause (filled in by OverlayService) -->
     <FrameLayout
         android:id="@+id/container_breathing"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <!-- Step 2: Intention form -->
+    <!-- Step 2: the reason -->
     <ScrollView
         android:id="@+id/layout_intention_form"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:fillViewport="true"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="32dp">
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="32dp"
+            android:paddingBottom="16dp">
 
             <TextView
+                style="@style/Rb.Title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="What are you looking for?"
-                android:textSize="20sp"
-                android:textColor="#1A1A18"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp"
-                android:layout_marginTop="48dp" />
+                android:text="What’s the reason?" />
 
             <TextView
+                style="@style/Rb.Body"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="What specific content or person are you looking for?"
-                android:textSize="14sp"
-                android:textColor="#6B6B67"
-                android:layout_marginBottom="16dp" />
+                android:layout_marginTop="8dp"
+                android:text="Name what you’re looking for. It keeps the visit short and on purpose." />
 
             <EditText
                 android:id="@+id/et_intention"
                 android:layout_width="match_parent"
-                android:layout_height="120dp"
-                android:hint="e.g. Looking for tutorials about sourdough starter…"
-                android:textSize="15sp"
+                android:layout_height="130dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_input"
+                android:fontFamily="@font/rb_sans"
+                android:gravity="top|start"
+                android:hint="e.g. The sourdough video a friend sent me"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
                 android:padding="16dp"
-                android:background="#FFFFFF"
-                android:gravity="top"
-                android:inputType="textMultiLine"
-                android:layout_marginBottom="8dp" />
+                android:textColor="@color/rb_ink"
+                android:textColorHint="#9A8F84"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/tv_intention_error"
+                style="@style/Rb.Small"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#C0392B"
-                android:textSize="13sp"
-                android:visibility="gone"
-                android:layout_marginBottom="24dp" />
+                android:layout_marginTop="8dp"
+                android:textColor="@color/rb_error"
+                android:visibility="gone" />
 
             <TextView
+                style="@style/Rb.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="How long do you plan to spend?"
-                android:textSize="16sp"
-                android:textColor="#1A1A18"
-                android:layout_marginBottom="12dp" />
+                android:layout_marginTop="22dp"
+                android:text="How long?" />
 
             <RadioGroup
                 android:id="@+id/rg_duration"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="32dp">
+                android:layout_marginTop="10dp"
+                android:checkedButton="@+id/rb_5"
+                android:orientation="horizontal">
 
-                <RadioButton android:id="@+id/rb_5"  android:layout_width="0dp"
-                    android:layout_height="wrap_content" android:layout_weight="1"
-                    android:text="5 min" android:textSize="15sp" />
-                <RadioButton android:id="@+id/rb_10" android:layout_width="0dp"
-                    android:layout_height="wrap_content" android:layout_weight="1"
-                    android:text="10 min" android:textSize="15sp" />
-                <RadioButton android:id="@+id/rb_15" android:layout_width="0dp"
-                    android:layout_height="wrap_content" android:layout_weight="1"
-                    android:text="15 min" android:textSize="15sp" />
+                <RadioButton
+                    android:id="@+id/rb_5"
+                    style="@style/Rb.Choice"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="5 min" />
+
+                <RadioButton
+                    android:id="@+id/rb_10"
+                    style="@style/Rb.Choice"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="10 min" />
+
+                <RadioButton
+                    android:id="@+id/rb_15"
+                    style="@style/Rb.Choice"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="15 min" />
             </RadioGroup>
 
-            <Button
-                android:id="@+id/btn_submit_intention"
+            <Space
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:text="Start session"
-                android:textSize="15sp"
-                android:backgroundTint="#1A1A18"
-                android:textColor="#FFFFFF" />
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="24dp" />
 
+            <TextView
+                android:id="@+id/btn_submit_intention"
+                style="@style/Rb.Button.Primary"
+                android:layout_width="match_parent"
+                android:text="Open Reels for 5 min" />
+
+            <TextView
+                android:id="@+id/btn_skip"
+                style="@style/Rb.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_marginTop="4dp"
+                android:text="Actually, I’ll skip it" />
         </LinearLayout>
     </ScrollView>
 

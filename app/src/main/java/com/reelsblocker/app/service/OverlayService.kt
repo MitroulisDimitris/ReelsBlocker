@@ -37,7 +37,7 @@ import java.time.ZoneId
  * Foreground service that owns the block overlay window.
  *
  * Flow (INTENTION_UNLOCK mode):
- *   OverlayService.show() → stats screen (Step 0)
+ *   OverlayService.show() → block screen with "Turn back" (Step 0)
  *                         → BreathingOverlayView (Step 1 — 6s)
  *                         → intention form (Step 2)
  *                         → validation (Step 3)
@@ -79,7 +79,6 @@ class OverlayService : Service() {
                 if (context != BlockContext.NONE) showOverlay(context, mode, tabBarTop)
             }
             ACTION_HIDE -> hideOverlay()
-            ACTION_SESSION_EXPIRED -> hideOverlay()
         }
         return START_STICKY
     }
@@ -100,7 +99,8 @@ class OverlayService : Service() {
         if (!Settings.canDrawOverlays(this)) return
 
         // Root that catches Back while the intention form has keyboard focus.
-        val view = object : android.widget.FrameLayout(this) {
+        val themed = android.view.ContextThemeWrapper(this, R.style.Theme_ReelsBLocker)
+        val view = object : android.widget.FrameLayout(themed) {
             override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
                     if (event.action == android.view.KeyEvent.ACTION_UP) backToStats(this)
@@ -109,7 +109,8 @@ class OverlayService : Service() {
                 return super.dispatchKeyEvent(event)
             }
         }
-        LayoutInflater.from(this).inflate(R.layout.overlay_block, view, true)
+        LayoutInflater.from(themed).inflate(R.layout.overlay_block, view, true)
+        view.findViewById<android.view.View>(R.id.img_scene).clipToOutline = true
         overlayView = view
 
         val params = WindowManager.LayoutParams(
@@ -132,47 +133,70 @@ class OverlayService : Service() {
         // after it shows, and the numbers update when it lands.
         statsJob?.cancel()
         statsJob = scope.launch {
-            launch { Stats.today(db).collect { bindPeriod(view, it, today = true) } }
-            launch { Stats.last7Days(db).collect { bindPeriod(view, it, today = false) } }
-        }
-        scope.launch {
-            // "I'm struggling" tap — logs entry silently
-            view.findViewById<android.view.View>(R.id.btn_struggling)
-                .setOnClickListener {
-                    scope.launch(Dispatchers.IO) {
-                        db.strugglingDao().insert(StrugglingEntry())
-                    }
+            launch { Stats.today(db).collect { bindToday(view, it) } }
+            launch {
+                Stats.last7Days(db).collect {
+                    view.findViewById<TextView>(R.id.tv_chip_week).text = "${it.attempts} in 7 days"
                 }
-
-            if (mode == BlockMode.INTENTION_UNLOCK) {
-                view.findViewById<android.view.View>(R.id.btn_unlock)
-                    ?.setOnClickListener { startBreathingFlow(view) }
-            } else {
-                view.findViewById<android.view.View>(R.id.btn_unlock)?.visibility =
-                    android.view.View.GONE
             }
+        }
+
+        view.findViewById<android.view.View>(R.id.btn_turn_back).setOnClickListener { turnBack() }
+
+        // "Having a hard moment?" — logs the moment and says so; nothing else changes.
+        view.findViewById<TextView>(R.id.btn_struggling).setOnClickListener { btn ->
+            scope.launch(Dispatchers.IO) { db.strugglingDao().insert(StrugglingEntry()) }
+            (btn as TextView).text = "Noted. Be gentle with yourself."
+            btn.isEnabled = false
+        }
+
+        val unlock = view.findViewById<android.view.View>(R.id.btn_unlock)
+        if (mode == BlockMode.INTENTION_UNLOCK) {
+            unlock.visibility = android.view.View.VISIBLE
+            unlock.setOnClickListener { startBreathingFlow(view) }
+        } else {
+            unlock.visibility = android.view.View.GONE
         }
     }
 
-    private fun bindPeriod(view: android.view.View, stats: PeriodStats, today: Boolean) {
-        val (num, label, detail) = if (today)
-            Triple(R.id.tv_attempts_today, R.id.tv_attempts_label_today, R.id.tv_detail_today)
-        else
-            Triple(R.id.tv_attempts_week, R.id.tv_attempts_label_week, R.id.tv_detail_week)
-        view.findViewById<TextView>(num).text = stats.attempts.toString()
-        view.findViewById<TextView>(label).text = stats.attemptsLabel
-        view.findViewById<TextView>(detail).text = stats.detail
+    private fun bindToday(view: android.view.View, stats: PeriodStats) {
+        view.findViewById<TextView>(R.id.tv_attempts_today).text = stats.attempts.toString()
+        view.findViewById<TextView>(R.id.tv_attempts_label_today).text = "${stats.pausedLabel} today"
+        view.findViewById<TextView>(R.id.tv_chip_saved).text = stats.savedChip
+        view.findViewById<TextView>(R.id.tv_detail_today).apply {
+            text = stats.unlockLine ?: ""
+            visibility = if (stats.unlockLine == null) android.view.View.GONE else android.view.View.VISIBLE
+        }
+    }
+
+    /** "Turn back": leave Instagram for the home screen. */
+    private fun turnBack() {
+        overlayView?.let {
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(it.windowToken, 0)
+        }
+        val wentHome = ReelsAccessibilityService.instance?.goHome() == true
+        if (!wentHome) {
+            startActivity(Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        }
+        hideOverlay()
     }
 
     /** Step 1 — 6-second breathing animation, then shows intention form. */
     private fun startBreathingFlow(parent: android.view.View) {
+        inUnlockFlow = true
         val container = parent.findViewById<android.view.ViewGroup>(R.id.container_breathing)
         container.visibility = android.view.View.VISIBLE
         parent.findViewById<android.view.View>(R.id.layout_stats).visibility =
             android.view.View.GONE
 
-        val breathingView = BreathingOverlayView(this)
+        val breathingView = BreathingOverlayView(parent.context)
         container.addView(breathingView)
+        breathingView.findViewById<android.view.View>(R.id.btn_breathing_cancel)
+            .setOnClickListener { backToStats(parent) }
         breathingView.start {
             // Breathing complete → show intention form, unless the overlay was
             // dismissed or reset in the meantime.
@@ -209,17 +233,25 @@ class OverlayService : Service() {
                 })
         }
         val rgDuration  = parent.findViewById<android.widget.RadioGroup>(R.id.rg_duration)
-        val btnSubmit   = parent.findViewById<android.widget.Button>(R.id.btn_submit_intention)
+        val btnSubmit   = parent.findViewById<TextView>(R.id.btn_submit_intention)
         val tvError     = parent.findViewById<TextView>(R.id.tv_intention_error)
 
-        btnSubmit.setOnClickListener {
-            val text = etIntention.text.toString().trim()
-            val minutes = when (rgDuration.checkedRadioButtonId) {
+        val minutesFor = { id: Int ->
+            when (id) {
                 R.id.rb_5  -> 5
                 R.id.rb_10 -> 10
                 R.id.rb_15 -> 15
                 else       -> 0
             }
+        }
+        val label = { btnSubmit.text = "Open Reels for ${minutesFor(rgDuration.checkedRadioButtonId)} min" }
+        label()
+        rgDuration.setOnCheckedChangeListener { _, _ -> label() }
+        parent.findViewById<android.view.View>(R.id.btn_skip).setOnClickListener { turnBack() }
+
+        btnSubmit.setOnClickListener {
+            val text = etIntention.text.toString().trim()
+            val minutes = minutesFor(rgDuration.checkedRadioButtonId)
 
             scope.launch {
                 val error = validateIntention(text, minutes)
@@ -236,11 +268,11 @@ class OverlayService : Service() {
 
     /** Step 3 — Validation rules. Returns error string or null if valid. */
     private suspend fun validateIntention(text: String, minutes: Int): String? {
-        if (text.length < 20) return "Please be a bit more specific (at least 20 characters)."
-        if (minutes == 0) return "Please select how long you plan to spend."
+        if (text.length < 20) return "A little more detail, please (at least 20 characters)."
+        if (minutes == 0) return "Pick how long you’ll stay."
         val recent = db.intentionDao().lastNTexts(3)
         if (recent.any { it.equals(text, ignoreCase = true) }) {
-            return "You used the same intention recently. Please write something more specific."
+            return "You used this reason recently. What’s different this time?"
         }
         return null
     }
@@ -257,10 +289,8 @@ class OverlayService : Service() {
         val until = System.currentTimeMillis() + (minutes * 60_000L)
         prefs.sessionActiveUntil = until
 
-        // Start countdown timer notification
-        startService(Intent(this, TimerService::class.java).apply {
-            putExtra(TimerService.EXTRA_UNTIL, until)
-        })
+        // Countdown pill over Instagram; blocks again the moment the session ends.
+        ReelsAccessibilityService.instance?.startSession(until)
 
         hideOverlay()
     }
@@ -280,6 +310,7 @@ class OverlayService : Service() {
     }
 
     private fun backToStats(root: android.view.View) {
+        inUnlockFlow = false
         (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
             .hideSoftInputFromWindow(root.windowToken, 0)
         root.findViewById<android.view.View>(R.id.layout_intention_form).visibility = android.view.View.GONE
@@ -293,6 +324,7 @@ class OverlayService : Service() {
     }
 
     private fun hideOverlay() {
+        inUnlockFlow = false
         statsJob?.cancel()
         statsJob = null
         releaseMediaPause()
@@ -388,9 +420,12 @@ class OverlayService : Service() {
     }
 
     companion object {
+        /** True while the breathing pause or the reason form is on screen. */
+        @Volatile var inUnlockFlow = false
+            private set
+
         const val ACTION_SHOW           = "rb.SHOW"
         const val ACTION_HIDE           = "rb.HIDE"
-        const val ACTION_SESSION_EXPIRED = "rb.SESSION_EXPIRED"
         const val EXTRA_CONTEXT         = "context"
         const val EXTRA_MODE            = "mode"
         const val EXTRA_TAB_BAR_TOP     = "tab_bar_top"

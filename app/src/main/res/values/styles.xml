@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Rb" />
+
+    <!-- Type -->
+    <style name="Rb.Title">
+        <item name="android:fontFamily">@font/rb_serif</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+        <item name="android:letterSpacing">-0.015</item>
+        <item name="android:lineSpacingMultiplier">1.05</item>
+    </style>
+    <style name="Rb.Heading">
+        <item name="android:fontFamily">@font/rb_serif</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+    </style>
+    <style name="Rb.Body">
+        <item name="android:fontFamily">@font/rb_sans</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/rb_muted</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+    <style name="Rb.Label">
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+    </style>
+    <style name="Rb.Small">
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/rb_muted</item>
+    </style>
+    <style name="Rb.Number">
+        <item name="android:fontFamily">@font/rb_serif</item>
+        <item name="android:textSize">44sp</item>
+        <item name="android:textColor">@color/rb_sage</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Rb.Chip">
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+    </style>
+    <style name="Rb.Card">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:padding">20dp</item>
+    </style>
+
+    <!-- Buttons are TextViews so they look the same in activities and in the overlay window. -->
+    <style name="Rb.Button">
+        <item name="android:layout_height">56dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+    </style>
+    <style name="Rb.Button.Primary">
+        <item name="android:background">@drawable/bg_btn_primary</item>
+        <item name="android:textColor">@color/rb_on_sage</item>
+    </style>
+    <style name="Rb.Button.Outline">
+        <item name="android:background">@drawable/bg_btn_outline</item>
+        <item name="android:textColor">@color/rb_ink</item>
+    </style>
+    <style name="Rb.Button.Text">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_btn_text</item>
+        <item name="android:textColor">@color/rb_muted</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Rb.Choice">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:button">@null</item>
+        <item name="android:background">@drawable/bg_choice</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+    </style>
+    <style name="Rb.ChoiceCard">
+        <item name="android:button">@null</item>
+        <item name="android:background">@drawable/bg_choice_card</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:fontFamily">@font/rb_sans</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+</resources>

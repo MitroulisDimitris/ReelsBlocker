@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cozy palette: oat ground, sage accent, soft peach -->
+    <color name="rb_ground">#F5EEE4</color>
+    <color name="rb_surface">#FFF9F2</color>
+    <color name="rb_ink">#2F2A26</color>
+    <color name="rb_muted">#6E645B</color>
+    <color name="rb_line">#D8CDBF</color>
+    <color name="rb_track">#E6DCCD</color>
+    <color name="rb_sage">#5F7F67</color>
+    <color name="rb_sage_dark">#4C6A54</color>
+    <color name="rb_sage_soft">#E3EBDF</color>
+    <color name="rb_sage_ink">#2F4A36</color>
+    <color name="rb_peach">#F6DCC8</color>
+    <color name="rb_chip">#F3E6D8</color>
+    <color name="rb_error">#B5523F</color>
+    <color name="rb_on_sage">#FFF9F2</color>
+</resources>

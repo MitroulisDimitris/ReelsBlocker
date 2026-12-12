@@ -20,10 +20,7 @@ class StrugglingLogActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_struggling_log)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            title = "Struggling moments"
-        }
+        setupHeader("Hard moments")
 
         val rv = findViewById<RecyclerView>(R.id.rv_struggling)
         val tvEmpty = findViewById<TextView>(R.id.tv_empty)
@@ -39,8 +36,6 @@ class StrugglingLogActivity : AppCompatActivity() {
                 }
         }
     }
-
-    override fun onSupportNavigateUp(): Boolean { finish(); return true }
 }
 
 class StrugglingAdapter :

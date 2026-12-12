@@ -2,132 +2,251 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F2F0EB">
+    android:background="@color/rb_ground"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="28dp"
+        android:paddingBottom="28dp">
 
         <TextView
+            android:id="@+id/tv_greeting"
+            style="@style/Rb.Small"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Reels Blocker"
-            android:textSize="28sp"
-            android:textColor="#1A1A18"
-            android:textStyle="bold"
-            android:layout_marginBottom="4dp" />
+            android:text="Saturday evening" />
 
         <TextView
+            android:id="@+id/tv_headline"
+            style="@style/Rb.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Instagram Reels blocked"
-            android:textSize="14sp"
-            android:textColor="#6B6B67"
-            android:layout_marginBottom="32dp" />
+            android:layout_marginTop="2dp"
+            android:text="Nice and calm today" />
+
+        <ImageView
+            android:id="@+id/img_scene"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_card"
+            android:contentDescription="A quiet forest clearing"
+            android:scaleType="centerCrop"
+            android:src="@drawable/forest_scene" />
+
+        <!-- Status -->
+        <LinearLayout
+            android:id="@+id/card_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_sage"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="18dp">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_shield"
+                android:tint="@color/rb_sage" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_status_title"
+                    style="@style/Rb.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/rb_sage_ink"
+                    android:text="Watching over Reels" />
+
+                <TextView
+                    android:id="@+id/tv_status_detail"
+                    style="@style/Rb.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="#46604D"
+                    android:text="Instagram Reels are blocked" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Permissions (only while something is missing) -->
+        <LinearLayout
+            android:id="@+id/card_permissions"
+            style="@style/Rb.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Rb.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Two quick permissions" />
+
+            <TextView
+                style="@style/Rb.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="14sp"
+                android:text="The blocker needs these to notice Reels and cover them." />
+
+            <TextView
+                android:id="@+id/tv_permission_accessibility"
+                style="@style/Rb.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" />
+
+            <TextView
+                android:id="@+id/btn_grant_accessibility"
+                style="@style/Rb.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:text="Turn on accessibility" />
+
+            <TextView
+                android:id="@+id/tv_permission_overlay"
+                style="@style/Rb.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" />
+
+            <TextView
+                android:id="@+id/btn_grant_overlay"
+                style="@style/Rb.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:text="Allow drawing over apps" />
+        </LinearLayout>
 
         <!-- Stats -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="24dp">
+            android:layout_marginTop="14dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
             <LinearLayout
+                style="@style/Rb.Card"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="7dp"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="20dp"
-                android:layout_marginEnd="8dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="TODAY" android:textSize="11sp" android:textColor="#9B9B97"
-                    android:letterSpacing="0.1" />
-                <TextView android:id="@+id/tv_attempts_today"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="0" android:textSize="32sp" android:textColor="#1A1A18"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tv_attempts_label_today"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="times stopped" android:textSize="13sp" android:textColor="#6B6B67" />
-                <TextView android:id="@+id/tv_detail_today"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp" android:text="" android:textSize="12sp"
-                    android:lineSpacingExtra="2dp" android:textColor="#9B9B97" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_attempts_today"
+                    style="@style/Rb.Number"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0" />
+
+                <TextView
+                    android:id="@+id/tv_attempts_label_today"
+                    style="@style/Rb.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="times you paused today" />
             </LinearLayout>
 
             <LinearLayout
+                style="@style/Rb.Card"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginStart="7dp"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="20dp"
-                android:layout_marginStart="8dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="LAST 7 DAYS" android:textSize="11sp" android:textColor="#9B9B97"
-                    android:letterSpacing="0.1" />
-                <TextView android:id="@+id/tv_attempts_week"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="0" android:textSize="32sp" android:textColor="#1A1A18"
-                    android:textStyle="bold" />
-                <TextView android:id="@+id/tv_attempts_label_week"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="times stopped" android:textSize="13sp" android:textColor="#6B6B67" />
-                <TextView android:id="@+id/tv_detail_week"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp" android:text="" android:textSize="12sp"
-                    android:lineSpacingExtra="2dp" android:textColor="#9B9B97" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_attempts_week"
+                    style="@style/Rb.Number"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/rb_ink"
+                    android:text="0" />
+
+                <TextView
+                    android:id="@+id/tv_attempts_label_week"
+                    style="@style/Rb.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="in the last 7 days" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Permission status -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_chip_saved"
+                style="@style/Rb.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="≈ 0 min back · estimate" />
+        </LinearLayout>
+
         <TextView
+            android:id="@+id/tv_detail_week"
+            style="@style/Rb.Small"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="PERMISSIONS"
-            android:textSize="11sp"
-            android:textColor="#9B9B97"
-            android:letterSpacing="0.1"
-            android:layout_marginBottom="12dp" />
-
-        <TextView android:id="@+id/tv_permission_accessibility"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="#FFFFFF" android:padding="16dp"
-            android:textSize="14sp" android:textColor="#1A1A18"
-            android:layout_marginBottom="8dp" />
-
-        <Button android:id="@+id/btn_grant_accessibility"
-            android:layout_width="match_parent" android:layout_height="48dp"
-            android:text="Grant accessibility permission"
-            android:backgroundTint="#1A1A18" android:textColor="#FFFFFF"
-            android:visibility="gone" android:layout_marginBottom="8dp" />
-
-        <TextView android:id="@+id/tv_permission_overlay"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:background="#FFFFFF" android:padding="16dp"
-            android:textSize="14sp" android:textColor="#1A1A18"
-            android:layout_marginBottom="8dp" />
-
-        <Button android:id="@+id/btn_grant_overlay"
-            android:layout_width="match_parent" android:layout_height="48dp"
-            android:text="Grant draw over apps permission"
-            android:backgroundTint="#1A1A18" android:textColor="#FFFFFF"
-            android:visibility="gone" android:layout_marginBottom="24dp" />
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
 
         <!-- Navigation -->
-        <Button android:id="@+id/btn_settings"
-            android:layout_width="match_parent" android:layout_height="56dp"
-            android:text="Settings &amp; schedule"
-            android:backgroundTint="#1A1A18" android:textColor="#FFFFFF"
-            android:layout_marginBottom="12dp" />
+        <TextView
+            android:id="@+id/btn_settings"
+            style="@style/Rb.Label"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_row"
+            android:clickable="true"
+            android:drawableEnd="@drawable/ic_chevron"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="16dp"
+            android:text="Settings &amp; schedule" />
 
-        <Button android:id="@+id/btn_struggling_log"
-            android:layout_width="match_parent" android:layout_height="56dp"
-            android:text="Struggling moments log"
-            android:backgroundTint="#FFFFFF" android:textColor="#1A1A18" />
-
+        <TextView
+            android:id="@+id/btn_struggling_log"
+            style="@style/Rb.Label"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_row"
+            android:clickable="true"
+            android:drawableEnd="@drawable/ic_chevron"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="16dp"
+            android:text="Hard moments" />
     </LinearLayout>
 </ScrollView>

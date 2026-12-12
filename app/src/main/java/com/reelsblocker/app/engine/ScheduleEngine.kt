@@ -8,8 +8,9 @@ import java.time.LocalTime
  * Answers one question: "Is Reels access allowed right now?"
  *
  * Two schedule modes (set in AppPreferences):
- *   SESSION  → access only during an active timed session (managed by TimerService)
- *   WINDOW   → access only within a recurring daily time window (e.g. 21:00–22:00)
+ *   SESSION  → access only during an unlocked session (counted down by SessionPill)
+ *   WINDOW   → access within a recurring daily time window (e.g. 21:00–22:00), or
+ *              during an unlocked session
  *
  * Outside the active schedule, the app is in full block mode.
  */
@@ -22,17 +23,11 @@ class ScheduleEngine(private val context: Context) {
      * Does NOT check whether an overlay should show — that is the service's job.
      */
     fun isAccessAllowedNow(): Boolean {
+        // An unlocked session (the reason + breathing flow) counts in every schedule mode.
+        if (prefs.sessionActiveUntil > System.currentTimeMillis()) return true
         return when (prefs.scheduleMode) {
-            ScheduleMode.SESSION -> {
-                // Delegated to TimerService; we just read the shared flag
-                prefs.sessionActiveUntil > System.currentTimeMillis()
-            }
-            ScheduleMode.WINDOW -> {
-                val now = LocalTime.now()
-                val start = prefs.windowStart
-                val end = prefs.windowEnd
-                isWithin(now, start, end)
-            }
+            ScheduleMode.SESSION -> false
+            ScheduleMode.WINDOW -> isWithin(LocalTime.now(), prefs.windowStart, prefs.windowEnd)
         }
     }
 

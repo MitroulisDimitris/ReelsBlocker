@@ -24,7 +24,9 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setupHeader("Settings")
+        listOf(binding.rbIntentionUnlock, binding.rbFullBlock, binding.rbSession, binding.rbWindow)
+            .forEach { it.styleTitleAndDetail() }
 
         prefs = AppPreferences(this)
         renderCurrentSettings()
@@ -53,7 +55,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        binding.tvSessionDuration.text = "${prefs.sessionDurationMinutes} minutes"
 
         val start = prefs.windowStart
         val end   = prefs.windowEnd
@@ -65,10 +66,14 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderPendingChanges() {
         val pending = listOfNotNull(
-            prefs.pendingBlockMode?.let { "Block mode → ${it.value.name}" to it.remainingMs },
             prefs.pendingScheduleChange?.let {
                 val remaining = (it.scheduledAt + PendingChange.DELAY_MS) - System.currentTimeMillis()
-                "Schedule → ${it.mode}" to remaining
+                val what = when (it.mode) {
+                    ScheduleMode.SESSION -> "No free time"
+                    ScheduleMode.WINDOW -> "Daily window %02d:%02d–%02d:%02d".format(
+                        it.windowStartH, it.windowStartM, it.windowEndH, it.windowEndM)
+                }
+                what to remaining
             }
         )
 
@@ -81,12 +86,11 @@ class SettingsActivity : AppCompatActivity() {
         val label = pending.joinToString("\n") { (desc, ms) ->
             val hours = ms / 3_600_000
             val mins  = (ms % 3_600_000) / 60_000
-            "$desc — applies in ${hours}h ${mins}m"
+            "$desc · applies in ${hours}h ${mins}m"
         }
         binding.tvPendingChanges.text = label
 
         binding.btnCancelPending.setOnClickListener {
-            prefs.pendingBlockMode = null
             prefs.pendingScheduleChange = null
             PendingChangesWorker.cancel(this)
             renderPendingChanges()
@@ -95,7 +99,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        binding.btnSaveBlockMode.setOnClickListener { stageBlockModeChange() }
+        binding.rgBlockMode.setOnCheckedChangeListener { _, _ -> applyBlockMode() }
         binding.btnSaveSchedule.setOnClickListener  { stageScheduleChange() }
 
         binding.rgScheduleMode.setOnCheckedChangeListener { _, id ->
@@ -105,14 +109,14 @@ class SettingsActivity : AppCompatActivity() {
                 if (id == binding.rbWindow.id) View.VISIBLE else View.GONE
         }
 
-        binding.btnPickWindowStart.setOnClickListener {
+        binding.tvWindowStart.setOnClickListener {
             val t = prefs.windowStart
             TimePickerDialog(this, { _, h, m ->
                 binding.tvWindowStart.text = "%02d:%02d".format(h, m)
             }, t.hour, t.minute, true).show()
         }
 
-        binding.btnPickWindowEnd.setOnClickListener {
+        binding.tvWindowEnd.setOnClickListener {
             val t = prefs.windowEnd
             TimePickerDialog(this, { _, h, m ->
                 binding.tvWindowEnd.text = "%02d:%02d".format(h, m)
@@ -124,19 +128,23 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** Stages a block mode change — takes effect in 24h. */
-    private fun stageBlockModeChange() {
+    /**
+     * Block mode applies immediately, in both directions: the garden needs "unlock with
+     * a reason", and switching to full block only makes things stricter.
+     */
+    private fun applyBlockMode() {
         val newMode = when (binding.rgBlockMode.checkedRadioButtonId) {
             binding.rbFullBlock.id       -> BlockMode.FULL_BLOCK
             binding.rbIntentionUnlock.id -> BlockMode.INTENTION_UNLOCK
             else                          -> return
         }
-        if (newMode == prefs.blockMode) return  // No change
-
-        prefs.pendingBlockMode = PendingChange(newMode, System.currentTimeMillis())
-        PendingChangesWorker.schedule(this)
-        renderPendingChanges()
-        showStagedToast("Block mode change will apply in 24 hours.")
+        prefs.pendingBlockMode = null
+        if (newMode == prefs.blockMode) return
+        prefs.blockMode = newMode
+        binding.tvBlockModeNote.text = when (newMode) {
+            BlockMode.INTENTION_UNLOCK -> "Saved. The block screen now offers an unlock with a reason."
+            BlockMode.FULL_BLOCK -> "Saved. Reels can’t be opened now."
+        }
     }
 
     /** Stages a schedule change — takes effect in 24h. */
@@ -169,10 +177,5 @@ class SettingsActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         pendingCountdownTimer?.cancel()
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        finish()
-        return true
     }
 }

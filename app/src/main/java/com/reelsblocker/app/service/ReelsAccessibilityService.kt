@@ -47,6 +47,8 @@ class ReelsAccessibilityService : AccessibilityService() {
     // Bundled defaults right away; replaced by the remote config once it loads.
     @Volatile private var nodeMatcher = NodeMatcher(JSONObject())
 
+    private var sessionPill: SessionPill? = null
+
     // Worker-thread state
     private var lastBlockContext = BlockContext.NONE
     private var lastTabBarTop: Int? = null
@@ -82,7 +84,22 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
 
         startService(Intent(this, OverlayService::class.java))
+
+        sessionPill = SessionPill(this) { requestEvaluation() }
+        // A session that was running before the service restarted keeps counting down.
+        if (prefs.sessionActiveUntil > System.currentTimeMillis()) {
+            sessionPill?.start(prefs.sessionActiveUntil)
+        }
+        instance = this
     }
+
+    /** Called when the user unlocks with a reason: count down, then block again. */
+    fun startSession(untilMs: Long) {
+        sessionPill?.start(untilMs)
+    }
+
+    /** "Turn back" on the block screen: leave Instagram for the home screen. */
+    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString()
@@ -92,6 +109,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             // system UI (notification shade) and system dialogs.
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && pkg !in HIDE_IGNORE_PACKAGES && !isKeyboard(pkg)) {
+                sessionPill?.setInInstagram(false)
                 workerHandler.post {
                     if (lastBlockContext != BlockContext.NONE) {
                         Log.d(LOG_TAG, "handle: left Instagram (pkg=$pkg), hide")
@@ -102,6 +120,9 @@ class ReelsAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            sessionPill?.setInInstagram(true)
+        }
         requestEvaluation()
     }
 
@@ -130,11 +151,16 @@ class ReelsAccessibilityService : AccessibilityService() {
         val context = eval.context
         if (context == BlockContext.NONE) {
             if (lastBlockContext == BlockContext.NONE) return
-            if (lastBlockContext == BlockContext.HOME_REEL) {
+            val inUnlockFlow = OverlayService.inUnlockFlow
+            if (lastBlockContext == BlockContext.HOME_REEL || inUnlockFlow) {
                 // Start the grace period once; later NONE results must not restart it.
+                // The unlock flow gets a longer one: the keyboard opening makes Instagram
+                // re-lay out, and a blip there would throw away what the user typed.
                 if (!hidePending) {
                     hidePending = true
-                    workerHandler.postDelayed(hideRunnable, HIDE_DEBOUNCE_MS)
+                    workerHandler.postDelayed(
+                        hideRunnable, if (inUnlockFlow) UNLOCK_FLOW_DEBOUNCE_MS else HIDE_DEBOUNCE_MS
+                    )
                 }
             } else {
                 Log.d(LOG_TAG, "handle: $lastBlockContext → NONE, hide")
@@ -208,6 +234,8 @@ class ReelsAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (instance === this) instance = null
+        sessionPill?.stop()
         if (::workerHandler.isInitialized) {
             workerHandler.removeCallbacksAndMessages(null)
             workerThread.quitSafely()
@@ -218,10 +246,15 @@ class ReelsAccessibilityService : AccessibilityService() {
     companion object {
         const val INSTAGRAM_PACKAGE = "com.instagram.android"
 
+        /** The running service, for the overlay's "Turn back" and unlock session. */
+        @Volatile var instance: ReelsAccessibilityService? = null
+            private set
+
         // The fullscreen viewer's tree can drop out for a moment while Instagram
         // re-lays it out. The overlay blocks touches, so the user can't swipe between
         // Reels underneath it; a short grace period is enough to ride out a blip.
         private const val HIDE_DEBOUNCE_MS = 200L
+        private const val UNLOCK_FLOW_DEBOUNCE_MS = 600L
 
         private const val SLOW_EVAL_MS = 150L
 

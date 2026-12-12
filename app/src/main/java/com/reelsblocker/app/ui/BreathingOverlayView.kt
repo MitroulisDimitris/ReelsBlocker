@@ -28,12 +28,14 @@ class BreathingOverlayView @JvmOverloads constructor(
     private var onComplete: (() -> Unit)? = null
 
     private lateinit var circle: android.view.View
+    private lateinit var halo: android.view.View
     private lateinit var tvLabel: TextView
     private lateinit var tvSkip: TextView
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_breathing, this, true)
         circle   = findViewById(R.id.breathing_circle)
+        halo     = findViewById(R.id.breathing_halo)
         tvLabel  = findViewById(R.id.tv_breathing_label)
         tvSkip   = findViewById(R.id.tv_breathing_skip) // Cannot skip — just shows countdown
     }
@@ -53,10 +55,22 @@ class BreathingOverlayView @JvmOverloads constructor(
     private fun runBreathingSequence() {
         circle.scaleX = 0.6f
         circle.scaleY = 0.6f
+        halo.scaleX = 0.55f
+        halo.scaleY = 0.55f
         tvLabel.text = context.getString(R.string.breathe_in)
 
-        val inhale = buildScaleAnimator(circle, from = 0.6f, to = 1.0f, durationMs = 3000L)
-        val exhale = buildScaleAnimator(circle, from = 1.0f, to = 0.6f, durationMs = 3000L)
+        val inhale = AnimatorSet().apply {
+            playTogether(
+                buildScaleAnimator(circle, from = 0.6f, to = 1.0f, durationMs = 3000L),
+                buildScaleAnimator(halo, from = 0.55f, to = 1.0f, durationMs = 3000L)
+            )
+        }
+        val exhale = AnimatorSet().apply {
+            playTogether(
+                buildScaleAnimator(circle, from = 1.0f, to = 0.6f, durationMs = 3000L),
+                buildScaleAnimator(halo, from = 1.0f, to = 0.55f, durationMs = 3000L)
+            )
+        }
 
         inhale.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {

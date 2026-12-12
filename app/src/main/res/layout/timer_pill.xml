@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- timer_pill.xml -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="#CC000000"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="6dp"
+    android:background="@drawable/bg_timer_pill"
+    android:paddingStart="14dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp"
     android:orientation="horizontal"
     android:gravity="center_vertical">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="⏱ "
-        android:textSize="13sp"
-        android:textColor="#FFFFFF" />
+    <View
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_breathing_halo" />
 
     <TextView
         android:id="@+id/tv_timer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="5:00"
-        android:textSize="13sp"
-        android:textColor="#FFFFFF"
-        android:textStyle="bold" />
+        android:fontFamily="@font/rb_sans_bold"
+        android:text="5:00 left"
+        android:textColor="@color/rb_on_sage"
+        android:textSize="14sp" />
 </LinearLayout>
