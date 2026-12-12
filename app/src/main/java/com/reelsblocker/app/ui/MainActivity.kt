@@ -9,16 +9,17 @@ import androidx.lifecycle.lifecycleScope
 import com.reelsblocker.app.R
 import com.reelsblocker.app.data.AppDatabase
 import com.reelsblocker.app.data.AppPreferences
+import com.reelsblocker.app.data.Stats
+import com.reelsblocker.app.service.ReelsAccessibilityService
 import com.reelsblocker.app.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: AppPreferences
     private lateinit var db: AppDatabase
+    private var statsJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,30 +73,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStats() {
-        lifecycleScope.launch {
-            val todayStart = LocalDate.now()
-                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            val weekStart = LocalDate.now().minusDays(6)
-                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-            val todayMs = db.blockEventDao().totalSavedMsSince(todayStart) ?: 0L
-            val weekMs  = db.blockEventDao().totalSavedMsSince(weekStart)  ?: 0L
-
-            binding.tvSavedToday.text = formatDuration(todayMs)
-            binding.tvSavedWeek.text  = formatDuration(weekMs)
+        statsJob?.cancel()
+        statsJob = lifecycleScope.launch {
+            launch {
+                Stats.today(db).collect {
+                    binding.tvAttemptsToday.text = it.attempts.toString()
+                    binding.tvAttemptsLabelToday.text = it.attemptsLabel
+                    binding.tvDetailToday.text = it.detail
+                }
+            }
+            launch {
+                Stats.last7Days(db).collect {
+                    binding.tvAttemptsWeek.text = it.attempts.toString()
+                    binding.tvAttemptsLabelWeek.text = it.attemptsLabel
+                    binding.tvDetailWeek.text = it.detail
+                }
+            }
         }
     }
 
     private fun isAccessibilityEnabled(): Boolean {
-        val service = "$packageName/.service.ReelsAccessibilityService"
+        // The setting may hold the short (pkg/.Cls) or full (pkg/pkg.Cls) form; compare parsed names.
+        val ours = android.content.ComponentName(this, ReelsAccessibilityService::class.java)
         val enabled = Settings.Secure.getString(
             contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        return enabled.contains(service)
-    }
-
-    private fun formatDuration(ms: Long): String {
-        val totalMin = ms / 60_000
-        return if (totalMin < 60) "${totalMin}m" else "${totalMin / 60}h ${totalMin % 60}m"
+        return enabled.split(':').any { android.content.ComponentName.unflattenFromString(it) == ours }
     }
 }

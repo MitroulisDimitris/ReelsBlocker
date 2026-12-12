@@ -25,7 +25,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Time you've reclaimed"
+            android:text="How often the block has stopped you"
             android:textSize="14sp"
             android:textColor="#6B6B67"
             android:layout_marginBottom="40dp" />
@@ -47,17 +47,43 @@
                 android:letterSpacing="0.1"
                 android:textColor="#9B9B97" />
 
-            <TextView
-                android:id="@+id/tv_saved_today"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="0m"
-                android:textSize="48sp"
-                android:textColor="#1A1A18"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:baselineAligned="true">
+
+                <TextView
+                    android:id="@+id/tv_attempts_today"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textSize="48sp"
+                    android:textColor="#1A1A18"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_attempts_label_today"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="times stopped"
+                    android:textSize="15sp"
+                    android:textColor="#6B6B67" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_detail_today"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text=""
+                android:textSize="13sp"
+                android:lineSpacingExtra="2dp"
+                android:textColor="#9B9B97" />
         </LinearLayout>
 
-        <!-- This week stat -->
+        <!-- Last 7 days stat -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -69,19 +95,45 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="THIS WEEK"
+                android:text="LAST 7 DAYS"
                 android:textSize="11sp"
                 android:letterSpacing="0.1"
                 android:textColor="#9B9B97" />
 
-            <TextView
-                android:id="@+id/tv_saved_week"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="0m"
-                android:textSize="36sp"
-                android:textColor="#1A1A18"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:baselineAligned="true">
+
+                <TextView
+                    android:id="@+id/tv_attempts_week"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textSize="36sp"
+                    android:textColor="#1A1A18"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_attempts_label_week"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="times stopped"
+                    android:textSize="15sp"
+                    android:textColor="#6B6B67" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_detail_week"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text=""
+                android:textSize="13sp"
+                android:lineSpacingExtra="2dp"
+                android:textColor="#9B9B97" />
         </LinearLayout>
 
         <!-- Intention unlock button (hidden in FULL_BLOCK mode) -->

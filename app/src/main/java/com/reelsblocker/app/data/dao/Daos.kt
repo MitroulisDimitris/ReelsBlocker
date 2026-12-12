@@ -11,9 +11,13 @@ interface BlockEventDao {
     @Insert
     suspend fun insert(event: BlockEvent)
 
-    /** Total estimated milliseconds saved today (midnight–now). */
-    @Query("SELECT SUM(durationSavedMs) FROM block_events WHERE timestamp >= :since")
-    suspend fun totalSavedMsSince(since: Long): Long?
+
+    /** Attempts = blocks that earned credit (the first block in each 15-min window). */
+    @Query("SELECT COUNT(*) FROM block_events WHERE timestamp >= :since AND durationSavedMs > 0")
+    fun attemptsSince(since: Long): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(durationSavedMs), 0) FROM block_events WHERE timestamp >= :since")
+    fun savedMsSince(since: Long): Flow<Long>
 
     @Query("SELECT * FROM block_events ORDER BY timestamp DESC LIMIT 100")
     fun recent(): Flow<List<BlockEvent>>
@@ -28,9 +32,15 @@ interface IntentionDao {
     @Query("SELECT intentionText FROM intentions ORDER BY timestamp DESC LIMIT :n")
     suspend fun lastNTexts(n: Int): List<String>
 
+    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(plannedMinutes), 0) AS minutes " +
+           "FROM intentions WHERE timestamp >= :since AND accessGranted = 1")
+    fun unlocksSince(since: Long): Flow<UnlockSummary>
+
     @Query("SELECT * FROM intentions ORDER BY timestamp DESC")
     fun all(): Flow<List<IntentionEntry>>
 }
+
+data class UnlockSummary(val count: Int, val minutes: Int)
 
 @Dao
 interface StrugglingDao {

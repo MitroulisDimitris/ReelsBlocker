@@ -20,6 +20,8 @@ import com.reelsblocker.app.R
 import com.reelsblocker.app.data.AppDatabase
 import com.reelsblocker.app.data.AppPreferences
 import com.reelsblocker.app.data.BlockMode
+import com.reelsblocker.app.data.PeriodStats
+import com.reelsblocker.app.data.Stats
 import com.reelsblocker.app.data.entities.IntentionEntry
 import com.reelsblocker.app.data.entities.StrugglingEntry
 import com.reelsblocker.app.engine.BlockContext
@@ -54,6 +56,7 @@ class OverlayService : Service() {
     private lateinit var db: AppDatabase
 
     private var overlayView: android.view.View? = null
+    private var statsJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -125,20 +128,14 @@ class OverlayService : Service() {
     }
 
     private fun bindOverlayData(view: android.view.View, mode: BlockMode) {
+        // Live: the block that triggered this overlay is written to the DB a moment
+        // after it shows, and the numbers update when it lands.
+        statsJob?.cancel()
+        statsJob = scope.launch {
+            launch { Stats.today(db).collect { bindPeriod(view, it, today = true) } }
+            launch { Stats.last7Days(db).collect { bindPeriod(view, it, today = false) } }
+        }
         scope.launch {
-            val todayStart = LocalDate.now()
-                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            val weekStart = LocalDate.now().minusDays(6)
-                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-            val savedTodayMs  = db.blockEventDao().totalSavedMsSince(todayStart) ?: 0L
-            val savedWeekMs   = db.blockEventDao().totalSavedMsSince(weekStart)  ?: 0L
-
-            view.findViewById<TextView>(R.id.tv_saved_today).text =
-                formatDuration(savedTodayMs)
-            view.findViewById<TextView>(R.id.tv_saved_week).text =
-                formatDuration(savedWeekMs)
-
             // "I'm struggling" tap — logs entry silently
             view.findViewById<android.view.View>(R.id.btn_struggling)
                 .setOnClickListener {
@@ -155,6 +152,16 @@ class OverlayService : Service() {
                     android.view.View.GONE
             }
         }
+    }
+
+    private fun bindPeriod(view: android.view.View, stats: PeriodStats, today: Boolean) {
+        val (num, label, detail) = if (today)
+            Triple(R.id.tv_attempts_today, R.id.tv_attempts_label_today, R.id.tv_detail_today)
+        else
+            Triple(R.id.tv_attempts_week, R.id.tv_attempts_label_week, R.id.tv_detail_week)
+        view.findViewById<TextView>(num).text = stats.attempts.toString()
+        view.findViewById<TextView>(label).text = stats.attemptsLabel
+        view.findViewById<TextView>(detail).text = stats.detail
     }
 
     /** Step 1 — 6-second breathing animation, then shows intention form. */
@@ -286,6 +293,8 @@ class OverlayService : Service() {
     }
 
     private fun hideOverlay() {
+        statsJob?.cancel()
+        statsJob = null
         releaseMediaPause()
         overlayView?.let {
             try { wm.removeView(it) } catch (_: Exception) { }
@@ -353,11 +362,6 @@ class OverlayService : Service() {
             val navH  = if (navId > 0) resources.getDimensionPixelSize(navId) else 0
             dm.heightPixels - statusTop - navH
         }
-    }
-
-    private fun formatDuration(ms: Long): String {
-        val totalMin = ms / 60_000
-        return if (totalMin < 60) "${totalMin}m" else "${totalMin / 60}h ${totalMin % 60}m"
     }
 
     private fun buildNotification(): Notification {
