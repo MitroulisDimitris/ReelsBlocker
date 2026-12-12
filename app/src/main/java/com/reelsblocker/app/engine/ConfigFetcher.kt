@@ -28,7 +28,7 @@ object ConfigFetcher {
 
     // ── Change this URL to wherever you host the config ──────────────────────
     private const val REMOTE_CONFIG_URL =
-        "https://gist.githubusercontent.com/MitroulisDimitris/2cfeb30c31841c380bf40c1831a2f67a/raw/369c1bac7e71d268fe75a1d6341ab75cd95ae0fb/node_labels.json"
+        "https://gist.githubusercontent.com/MitroulisDimitris/2cfeb30c31841c380bf40c1831a2f67a/raw/node_labels.json"
     // ─────────────────────────────────────────────────────────────────────────
 
     private const val PREFS_KEY_CONFIG = "node_label_config"

@@ -91,7 +91,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             // Hide only on a real foreground app switch; ignore our own overlay,
             // system UI (notification shade) and system dialogs.
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                pkg != null && pkg !in HIDE_IGNORE_PACKAGES) {
+                pkg != null && pkg !in HIDE_IGNORE_PACKAGES && !isKeyboard(pkg)) {
                 workerHandler.post {
                     if (lastBlockContext != BlockContext.NONE) {
                         Log.d(LOG_TAG, "handle: left Instagram (pkg=$pkg), hide")
@@ -103,6 +103,12 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
 
         requestEvaluation()
+    }
+
+    /** The keyboard opening over the overlay's intention form is not "leaving Instagram". */
+    private fun isKeyboard(pkg: String): Boolean {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        return imm.enabledInputMethodList.any { it.packageName == pkg }
     }
 
     /** Queue one evaluation unless one is already waiting; that one will see the latest screen. */

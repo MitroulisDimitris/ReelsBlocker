@@ -96,8 +96,17 @@ class OverlayService : Service() {
         }
         if (!Settings.canDrawOverlays(this)) return
 
-        val view = LayoutInflater.from(this)
-            .inflate(R.layout.overlay_block, null)
+        // Root that catches Back while the intention form has keyboard focus.
+        val view = object : android.widget.FrameLayout(this) {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                    if (event.action == android.view.KeyEvent.ACTION_UP) backToStats(this)
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }
+        LayoutInflater.from(this).inflate(R.layout.overlay_block, view, true)
         overlayView = view
 
         val params = WindowManager.LayoutParams(
@@ -158,7 +167,9 @@ class OverlayService : Service() {
         val breathingView = BreathingOverlayView(this)
         container.addView(breathingView)
         breathingView.start {
-            // Breathing complete → show intention form
+            // Breathing complete → show intention form, unless the overlay was
+            // dismissed or reset in the meantime.
+            if (breathingView.parent == null || overlayView !== parent) return@start
             container.removeView(breathingView)
             showIntentionForm(parent)
         }
@@ -172,6 +183,24 @@ class OverlayService : Service() {
         formLayout.visibility = android.view.View.VISIBLE
 
         val etIntention = parent.findViewById<android.widget.EditText>(R.id.et_intention)
+        setOverlayFocusable(parent, true)
+        etIntention.requestFocus()
+        // The window only gets focus after updateViewLayout is applied; open the
+        // keyboard once it has it.
+        val showKeyboard = {
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(etIntention, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+        if (etIntention.hasWindowFocus()) showKeyboard() else {
+            etIntention.viewTreeObserver.addOnWindowFocusChangeListener(
+                object : android.view.ViewTreeObserver.OnWindowFocusChangeListener {
+                    override fun onWindowFocusChanged(hasFocus: Boolean) {
+                        if (!hasFocus) return
+                        etIntention.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                        showKeyboard()
+                    }
+                })
+        }
         val rgDuration  = parent.findViewById<android.widget.RadioGroup>(R.id.rg_duration)
         val btnSubmit   = parent.findViewById<android.widget.Button>(R.id.btn_submit_intention)
         val tvError     = parent.findViewById<TextView>(R.id.tv_intention_error)
@@ -227,6 +256,33 @@ class OverlayService : Service() {
         })
 
         hideOverlay()
+    }
+
+    /**
+     * The overlay is normally not focusable, so Instagram keeps key focus and Back works
+     * as usual. The intention form needs focus for the keyboard; while it has it, Back
+     * returns to the stats screen instead.
+     */
+    private fun setOverlayFocusable(view: android.view.View, focusable: Boolean) {
+        val lp = view.layoutParams as? WindowManager.LayoutParams ?: return
+        lp.flags = if (focusable) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                   else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        lp.softInputMode = if (focusable) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                           else WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        try { wm.updateViewLayout(view, lp) } catch (_: Exception) { }
+    }
+
+    private fun backToStats(root: android.view.View) {
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(root.windowToken, 0)
+        root.findViewById<android.view.View>(R.id.layout_intention_form).visibility = android.view.View.GONE
+        root.findViewById<android.view.ViewGroup>(R.id.container_breathing).apply {
+            removeAllViews()
+            visibility = android.view.View.GONE
+        }
+        root.findViewById<android.view.View>(R.id.tv_intention_error).visibility = android.view.View.GONE
+        root.findViewById<android.view.View>(R.id.layout_stats).visibility = android.view.View.VISIBLE
+        setOverlayFocusable(root, false)
     }
 
     private fun hideOverlay() {
