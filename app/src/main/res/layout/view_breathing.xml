@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F0EB">
+
+    <!-- Breathing circle — scales up/down via animation -->
+    <View
+        android:id="@+id/breathing_circle"
+        android:layout_width="200dp"
+        android:layout_height="200dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_breathing_circle" />
+
+    <!-- Breathe in / Breathe out label -->
+    <TextView
+        android:id="@+id/tv_breathing_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="Breathe in…"
+        android:textSize="20sp"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold" />
+
+    <!-- Countdown (cannot skip — just shows the remaining seconds) -->
+    <TextView
+        android:id="@+id/tv_breathing_skip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="80dp"
+        android:text="6"
+        android:textSize="32sp"
+        android:textColor="#1A1A18"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="48dp"
+        android:text="Take a breath before continuing"
+        android:textSize="13sp"
+        android:textColor="#9B9B97" />
+
+</FrameLayout>

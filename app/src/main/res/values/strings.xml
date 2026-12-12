@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reels Blocker</string>
+    <string name="accessibility_service_label">Reels Blocker</string>
+    <string name="accessibility_service_description">Detects and blocks Instagram Reels content to help you use Instagram intentionally.</string>
+    <string name="breathe_in">Breathe in…</string>
+    <string name="breathe_out">Breathe out…</string>
+</resources>

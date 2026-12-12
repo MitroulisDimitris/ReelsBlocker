@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F0EB">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Pending changes banner -->
+        <LinearLayout
+            android:id="@+id/layout_pending"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#FAEEDA"
+            android:padding="16dp"
+            android:layout_marginBottom="24dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="PENDING CHANGES (24h DELAY)"
+                android:textSize="11sp" android:textColor="#633806" android:letterSpacing="0.1"
+                android:layout_marginBottom="8dp" />
+
+            <TextView android:id="@+id/tv_pending_changes"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="13sp" android:textColor="#412402"
+                android:layout_marginBottom="12dp" />
+
+            <Button android:id="@+id/btn_cancel_pending"
+                android:layout_width="wrap_content" android:layout_height="36dp"
+                android:text="Cancel pending changes"
+                android:backgroundTint="#412402" android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Block mode -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="BLOCK MODE" android:textSize="11sp" android:textColor="#9B9B97"
+            android:letterSpacing="0.1" android:layout_marginBottom="12dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="#FFFFFF" android:padding="20dp"
+            android:layout_marginBottom="8dp">
+
+            <RadioGroup android:id="@+id/rg_block_mode"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp">
+                <RadioButton android:id="@+id/rb_full_block"
+                    android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="Full block — no unlock path"
+                    android:textSize="15sp" android:textColor="#1A1A18" />
+                <RadioButton android:id="@+id/rb_intention_unlock"
+                    android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="Intention unlock — breathing + reason required"
+                    android:textSize="15sp" android:textColor="#1A1A18" />
+            </RadioGroup>
+
+            <Button android:id="@+id/btn_save_block_mode"
+                android:layout_width="match_parent" android:layout_height="48dp"
+                android:text="Save (takes effect in 24h)"
+                android:backgroundTint="#1A1A18" android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <!-- Schedule -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="ALLOW SCHEDULE" android:textSize="11sp" android:textColor="#9B9B97"
+            android:letterSpacing="0.1" android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="#FFFFFF" android:padding="20dp"
+            android:layout_marginBottom="8dp">
+
+            <RadioGroup android:id="@+id/rg_schedule_mode"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp">
+                <RadioButton android:id="@+id/rb_session"
+                    android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="Session — fixed minutes per unlock"
+                    android:textSize="15sp" android:textColor="#1A1A18" />
+                <RadioButton android:id="@+id/rb_window"
+                    android:layout_width="match_parent" android:layout_height="48dp"
+                    android:text="Daily window — allowed only at a set time"
+                    android:textSize="15sp" android:textColor="#1A1A18" />
+            </RadioGroup>
+
+            <!-- Session duration (shown when SESSION mode selected) -->
+            <LinearLayout android:id="@+id/layout_session_duration"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical"
+                android:layout_marginBottom="16dp">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:text="Session duration"
+                    android:textSize="14sp" android:textColor="#1A1A18" />
+                <TextView android:id="@+id/tv_session_duration"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="14sp" android:textColor="#6B6B67" />
+            </LinearLayout>
+
+            <!-- Window picker (shown when WINDOW mode selected) -->
+            <LinearLayout android:id="@+id/layout_window_picker"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginBottom="16dp"
+                android:visibility="gone">
+
+                <LinearLayout android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical"
+                    android:layout_marginBottom="12dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Starts at"
+                        android:textSize="14sp" android:textColor="#1A1A18" />
+                    <Button android:id="@+id/btn_pick_window_start"
+                        android:layout_width="wrap_content" android:layout_height="36dp"
+                        android:backgroundTint="#F2F0EB">
+                    </Button>
+                    <TextView android:id="@+id/tv_window_start"
+                        android:layout_width="60dp" android:layout_height="wrap_content"
+                        android:text="21:00" android:textSize="15sp" android:textColor="#1A1A18"
+                        android:textAlignment="center" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Ends at"
+                        android:textSize="14sp" android:textColor="#1A1A18" />
+                    <Button android:id="@+id/btn_pick_window_end"
+                        android:layout_width="wrap_content" android:layout_height="36dp"
+                        android:backgroundTint="#F2F0EB">
+                    </Button>
+                    <TextView android:id="@+id/tv_window_end"
+                        android:layout_width="60dp" android:layout_height="wrap_content"
+                        android:text="22:00" android:textSize="15sp" android:textColor="#1A1A18"
+                        android:textAlignment="center" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button android:id="@+id/btn_save_schedule"
+                android:layout_width="match_parent" android:layout_height="48dp"
+                android:text="Save (takes effect in 24h)"
+                android:backgroundTint="#1A1A18" android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <!-- Grayscale -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="OPTIONAL LAYERS" android:textSize="11sp" android:textColor="#9B9B97"
+            android:letterSpacing="0.1" android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:background="#FFFFFF" android:padding="20dp"
+            android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Grayscale mode" android:textSize="15sp" android:textColor="#1A1A18" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Removes color reward loop while in Instagram"
+                    android:textSize="12sp" android:textColor="#9B9B97" />
+            </LinearLayout>
+            <Switch android:id="@+id/switch_grayscale"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

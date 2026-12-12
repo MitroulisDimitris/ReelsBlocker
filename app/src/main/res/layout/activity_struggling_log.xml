@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F0EB">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_struggling"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="16dp"
+        android:clipToPadding="false" />
+
+    <TextView
+        android:id="@+id/tv_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="No struggling moments logged yet.\nKeep it that way."
+        android:textSize="15sp"
+        android:textColor="#9B9B97"
+        android:textAlignment="center"
+        android:visibility="gone" />
+
+</FrameLayout>

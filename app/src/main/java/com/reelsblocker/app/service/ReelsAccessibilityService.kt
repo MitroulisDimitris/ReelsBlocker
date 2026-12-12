@@ -1,0 +1,233 @@
+package com.reelsblocker.app.service
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
+import android.view.accessibility.AccessibilityEvent
+import com.reelsblocker.app.data.AppDatabase
+import com.reelsblocker.app.data.AppPreferences
+import com.reelsblocker.app.data.entities.BlockEvent
+import com.reelsblocker.app.engine.BlockContext
+import com.reelsblocker.app.engine.ConfigFetcher
+import com.reelsblocker.app.engine.Evaluation
+import com.reelsblocker.app.engine.NodeMatcher
+import com.reelsblocker.app.engine.ScheduleEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val LOG_TAG = "ReelsBlocker"
+
+/**
+ * Receives accessibility events from Instagram, asks [NodeMatcher] whether a Reel
+ * is on screen, and tells [OverlayService] to show or hide the block overlay.
+ *
+ * Instagram sends dozens of content-changed events per second while a video plays.
+ * Evaluations are coalesced: at most one is queued on the worker thread at any time,
+ * and it always reads the latest screen, so the overlay never lags behind a backlog.
+ */
+class ReelsAccessibilityService : AccessibilityService() {
+
+    private val job = SupervisorJob()
+    private val scope = CoroutineScope(Dispatchers.IO + job)
+
+    private lateinit var workerThread: HandlerThread
+    private lateinit var workerHandler: Handler
+
+    private lateinit var prefs: AppPreferences
+    private lateinit var scheduleEngine: ScheduleEngine
+    private lateinit var db: AppDatabase
+
+    // Bundled defaults right away; replaced by the remote config once it loads.
+    @Volatile private var nodeMatcher = NodeMatcher(JSONObject())
+
+    // Worker-thread state
+    private var lastBlockContext = BlockContext.NONE
+    private var lastTabBarTop: Int? = null
+
+    private val evalPending = AtomicBoolean(false)
+    private val evalRunnable = Runnable {
+        evalPending.set(false)
+        evaluateNow()
+    }
+
+    // Debounced hide for the fullscreen viewer, whose tree briefly drops out
+    // between Reels while swiping. Cancelled if a fresh block fires first.
+    private var hidePending = false
+    private val hideRunnable = Runnable {
+        hidePending = false
+        if (lastBlockContext != BlockContext.NONE) {
+            Log.d(LOG_TAG, "handle: debounced hide fired for $lastBlockContext")
+            hideOverlay()
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        prefs = AppPreferences(this)
+        scheduleEngine = ScheduleEngine(this)
+        db = AppDatabase.get(this)
+
+        workerThread = HandlerThread("rb-accessibility-worker").also { it.start() }
+        workerHandler = Handler(workerThread.looper)
+
+        scope.launch {
+            nodeMatcher = NodeMatcher(ConfigFetcher.load(this@ReelsAccessibilityService))
+        }
+
+        startService(Intent(this, OverlayService::class.java))
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString()
+
+        if (pkg != INSTAGRAM_PACKAGE) {
+            // Hide only on a real foreground app switch; ignore our own overlay,
+            // system UI (notification shade) and system dialogs.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                pkg != null && pkg !in HIDE_IGNORE_PACKAGES) {
+                workerHandler.post {
+                    if (lastBlockContext != BlockContext.NONE) {
+                        Log.d(LOG_TAG, "handle: left Instagram (pkg=$pkg), hide")
+                        hideOverlay()
+                    }
+                }
+            }
+            return
+        }
+
+        requestEvaluation()
+    }
+
+    /** Queue one evaluation unless one is already waiting; that one will see the latest screen. */
+    private fun requestEvaluation() {
+        if (evalPending.compareAndSet(false, true)) workerHandler.post(evalRunnable)
+    }
+
+    private fun evaluateNow() {
+        val t0 = SystemClock.uptimeMillis()
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != INSTAGRAM_PACKAGE) return
+        val eval = nodeMatcher.evaluate(root)
+        val dt = SystemClock.uptimeMillis() - t0
+        if (dt > SLOW_EVAL_MS) Log.w(LOG_TAG, "slow evaluation: ${dt}ms -> ${eval.context}")
+        handle(eval)
+    }
+
+    private fun handle(eval: Evaluation) {
+        val context = eval.context
+        if (context == BlockContext.NONE) {
+            if (lastBlockContext == BlockContext.NONE) return
+            if (lastBlockContext == BlockContext.HOME_REEL) {
+                // Start the grace period once; later NONE results must not restart it.
+                if (!hidePending) {
+                    hidePending = true
+                    workerHandler.postDelayed(hideRunnable, HIDE_DEBOUNCE_MS)
+                }
+            } else {
+                Log.d(LOG_TAG, "handle: $lastBlockContext → NONE, hide")
+                hideOverlay()
+            }
+            return
+        }
+
+        cancelPendingHide()
+
+        // Access allowed (schedule window or active intention session) — don't block.
+        if (scheduleEngine.isAccessAllowedNow()) {
+            if (lastBlockContext != BlockContext.NONE) {
+                Log.d(LOG_TAG, "handle: access allowed, hide")
+                hideOverlay()
+            }
+            return
+        }
+
+        if (lastBlockContext != BlockContext.NONE) {
+            // Already showing. Only resize if Instagram's tab bar appeared/disappeared/moved.
+            lastBlockContext = context
+            if (eval.tabBarTop != lastTabBarTop) {
+                lastTabBarTop = eval.tabBarTop
+                OverlayService.show(this, context, prefs.blockMode, eval.tabBarTop)
+            }
+            return
+        }
+
+        Log.d(LOG_TAG, "handle: NONE → $context, show overlay (tabBarTop=${eval.tabBarTop})")
+        lastBlockContext = context
+        lastTabBarTop = eval.tabBarTop
+        recordBlockEvent(context)
+        OverlayService.show(this, context, prefs.blockMode, eval.tabBarTop)
+    }
+
+    private fun cancelPendingHide() {
+        workerHandler.removeCallbacks(hideRunnable)
+        hidePending = false
+    }
+
+    private fun hideOverlay() {
+        cancelPendingHide()
+        OverlayService.hide(this)
+        lastBlockContext = BlockContext.NONE
+        lastTabBarTop = null
+    }
+
+    /**
+     * Logs the block. Only the first block in a [CREDIT_COOLDOWN_MS] window earns the
+     * "time saved" credit, so bouncing between tabs doesn't add 15 minutes each time.
+     */
+    private fun recordBlockEvent(context: BlockContext) {
+        val now = System.currentTimeMillis()
+        val credited = now - prefs.lastCreditedBlockAt >= CREDIT_COOLDOWN_MS
+        if (credited) prefs.lastCreditedBlockAt = now
+        scope.launch {
+            db.blockEventDao().insert(
+                BlockEvent(
+                    timestamp = now,
+                    contextType = context.name,
+                    durationSavedMs = if (credited) CREDIT_PER_BLOCK_MS else 0L
+                )
+            )
+        }
+    }
+
+    override fun onInterrupt() {
+        OverlayService.hide(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::workerHandler.isInitialized) {
+            workerHandler.removeCallbacksAndMessages(null)
+            workerThread.quitSafely()
+        }
+        job.cancel()
+    }
+
+    companion object {
+        const val INSTAGRAM_PACKAGE = "com.instagram.android"
+
+        // The fullscreen viewer's tree can drop out for a moment while Instagram
+        // re-lays it out. The overlay blocks touches, so the user can't swipe between
+        // Reels underneath it; a short grace period is enough to ride out a blip.
+        private const val HIDE_DEBOUNCE_MS = 200L
+
+        private const val SLOW_EVAL_MS = 150L
+
+        // Conservative estimate of an impulsive Reels session, credited at most
+        // once per cooldown window.
+        private const val CREDIT_PER_BLOCK_MS = 15 * 60 * 1000L
+        private const val CREDIT_COOLDOWN_MS  = 15 * 60 * 1000L
+
+        private val HIDE_IGNORE_PACKAGES = setOf(
+            "com.reelsblocker.app",  // our own overlay window
+            "com.android.systemui",  // notification shade / status bar
+            "android"                // system dialogs
+        )
+    }
+}

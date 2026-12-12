@@ -1,0 +1,178 @@
+package com.reelsblocker.app.ui
+
+import android.app.TimePickerDialog
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import com.reelsblocker.app.data.AppPreferences
+import com.reelsblocker.app.data.BlockMode
+import com.reelsblocker.app.data.PendingChange
+import com.reelsblocker.app.data.PendingScheduleChange
+import com.reelsblocker.app.databinding.ActivitySettingsBinding
+import com.reelsblocker.app.engine.ScheduleMode
+import com.reelsblocker.app.service.PendingChangesWorker
+import java.time.LocalTime
+
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivitySettingsBinding
+    private lateinit var prefs: AppPreferences
+    private var pendingCountdownTimer: CountDownTimer? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+
+        prefs = AppPreferences(this)
+        renderCurrentSettings()
+        renderPendingChanges()
+        setupListeners()
+    }
+
+    private fun renderCurrentSettings() {
+        // Block mode
+        when (prefs.blockMode) {
+            BlockMode.FULL_BLOCK       -> binding.rgBlockMode.check(binding.rbFullBlock.id)
+            BlockMode.INTENTION_UNLOCK -> binding.rgBlockMode.check(binding.rbIntentionUnlock.id)
+        }
+
+        // Schedule mode
+        when (prefs.scheduleMode) {
+            ScheduleMode.SESSION -> {
+                binding.rgScheduleMode.check(binding.rbSession.id)
+                binding.layoutSessionDuration.visibility = View.VISIBLE
+                binding.layoutWindowPicker.visibility    = View.GONE
+            }
+            ScheduleMode.WINDOW -> {
+                binding.rgScheduleMode.check(binding.rbWindow.id)
+                binding.layoutSessionDuration.visibility = View.GONE
+                binding.layoutWindowPicker.visibility    = View.VISIBLE
+            }
+        }
+
+        binding.tvSessionDuration.text = "${prefs.sessionDurationMinutes} minutes"
+
+        val start = prefs.windowStart
+        val end   = prefs.windowEnd
+        binding.tvWindowStart.text = "%02d:%02d".format(start.hour, start.minute)
+        binding.tvWindowEnd.text   = "%02d:%02d".format(end.hour, end.minute)
+
+        binding.switchGrayscale.isChecked = prefs.grayscaleEnabled
+    }
+
+    private fun renderPendingChanges() {
+        val pending = listOfNotNull(
+            prefs.pendingBlockMode?.let { "Block mode → ${it.value.name}" to it.remainingMs },
+            prefs.pendingScheduleChange?.let {
+                val remaining = (it.scheduledAt + PendingChange.DELAY_MS) - System.currentTimeMillis()
+                "Schedule → ${it.mode}" to remaining
+            }
+        )
+
+        if (pending.isEmpty()) {
+            binding.layoutPending.visibility = View.GONE
+            return
+        }
+
+        binding.layoutPending.visibility = View.VISIBLE
+        val label = pending.joinToString("\n") { (desc, ms) ->
+            val hours = ms / 3_600_000
+            val mins  = (ms % 3_600_000) / 60_000
+            "$desc — applies in ${hours}h ${mins}m"
+        }
+        binding.tvPendingChanges.text = label
+
+        binding.btnCancelPending.setOnClickListener {
+            prefs.pendingBlockMode = null
+            prefs.pendingScheduleChange = null
+            PendingChangesWorker.cancel(this)
+            renderPendingChanges()
+            renderCurrentSettings()
+        }
+    }
+
+    private fun setupListeners() {
+        binding.btnSaveBlockMode.setOnClickListener { stageBlockModeChange() }
+        binding.btnSaveSchedule.setOnClickListener  { stageScheduleChange() }
+
+        binding.rgScheduleMode.setOnCheckedChangeListener { _, id ->
+            binding.layoutSessionDuration.visibility =
+                if (id == binding.rbSession.id) View.VISIBLE else View.GONE
+            binding.layoutWindowPicker.visibility =
+                if (id == binding.rbWindow.id) View.VISIBLE else View.GONE
+        }
+
+        binding.btnPickWindowStart.setOnClickListener {
+            val t = prefs.windowStart
+            TimePickerDialog(this, { _, h, m ->
+                binding.tvWindowStart.text = "%02d:%02d".format(h, m)
+            }, t.hour, t.minute, true).show()
+        }
+
+        binding.btnPickWindowEnd.setOnClickListener {
+            val t = prefs.windowEnd
+            TimePickerDialog(this, { _, h, m ->
+                binding.tvWindowEnd.text = "%02d:%02d".format(h, m)
+            }, t.hour, t.minute, true).show()
+        }
+
+        binding.switchGrayscale.setOnCheckedChangeListener { _, checked ->
+            prefs.grayscaleEnabled = checked
+        }
+    }
+
+    /** Stages a block mode change — takes effect in 24h. */
+    private fun stageBlockModeChange() {
+        val newMode = when (binding.rgBlockMode.checkedRadioButtonId) {
+            binding.rbFullBlock.id       -> BlockMode.FULL_BLOCK
+            binding.rbIntentionUnlock.id -> BlockMode.INTENTION_UNLOCK
+            else                          -> return
+        }
+        if (newMode == prefs.blockMode) return  // No change
+
+        prefs.pendingBlockMode = PendingChange(newMode, System.currentTimeMillis())
+        PendingChangesWorker.schedule(this)
+        renderPendingChanges()
+        showStagedToast("Block mode change will apply in 24 hours.")
+    }
+
+    /** Stages a schedule change — takes effect in 24h. */
+    private fun stageScheduleChange() {
+        val schedMode = when (binding.rgScheduleMode.checkedRadioButtonId) {
+            binding.rbSession.id -> ScheduleMode.SESSION
+            binding.rbWindow.id  -> ScheduleMode.WINDOW
+            else                  -> return
+        }
+
+        val startParts = binding.tvWindowStart.text.split(":").map { it.toInt() }
+        val endParts   = binding.tvWindowEnd.text.split(":").map { it.toInt() }
+
+        prefs.pendingScheduleChange = PendingScheduleChange(
+            mode = schedMode,
+            sessionDuration = prefs.sessionDurationMinutes,
+            windowStartH = startParts[0], windowStartM = startParts[1],
+            windowEndH = endParts[0],     windowEndM = endParts[1],
+            scheduledAt = System.currentTimeMillis()
+        )
+        PendingChangesWorker.schedule(this)
+        renderPendingChanges()
+        showStagedToast("Schedule change will apply in 24 hours.")
+    }
+
+    private fun showStagedToast(msg: String) {
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        pendingCountdownTimer?.cancel()
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        finish()
+        return true
+    }
+}
