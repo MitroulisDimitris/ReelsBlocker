@@ -18,6 +18,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.reelsblocker.app.garden.Garden
 import com.reelsblocker.app.garden.GardenEngine
 import com.reelsblocker.app.garden.GardenRules
+import com.reelsblocker.app.garden.GardenSync
+import com.reelsblocker.app.ui.garden.GardenText
 import com.reelsblocker.app.garden.PlantShapes
 import com.reelsblocker.app.garden.SpeciesCatalog
 import com.reelsblocker.app.garden.Stretch
@@ -77,6 +79,24 @@ class MainActivity : AppCompatActivity() {
         binding.scene.onSpotTapped = { spot -> plantAt(spot) }
         binding.btnPagePrev.setOnClickListener { showPage(binding.scene.page - 1) }
         binding.btnPageNext.setOnClickListener { showPage(binding.scene.page + 1) }
+        pickerRequested = intent?.getBooleanExtra(EXTRA_OPEN_PICKER, false) == true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_PICKER, false)) {
+            pickerRequested = true
+            snapshot?.let { openPickerIfRequested() }
+        }
+    }
+
+    /** The block screen and the widget can ask for the seed picker. */
+    private var pickerRequested = false
+
+    private fun openPickerIfRequested() {
+        if (!pickerRequested) return
+        pickerRequested = false
+        if (snapshot?.growing == null) openSeedPicker()
     }
 
     override fun onStart() {
@@ -128,6 +148,8 @@ class MainActivity : AppCompatActivity() {
         val snap = withContext(Dispatchers.IO) { engine.snapshot() }
         snapshot = snap
         renderGarden(snap)
+        if (snap.waiting.isEmpty()) GardenSync.clearBloomNotification(this)
+        openPickerIfRequested()
     }
 
     private fun renderGarden(snap: GardenEngine.Snapshot) {
@@ -209,7 +231,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvGrowingTitle.text = "Your $name is growing"
         val at = Instant.ofEpochMilli(s.endsAt).atZone(ZoneId.systemDefault()).toLocalTime()
             .format(DateTimeFormatter.ofPattern("HH:mm"))
-        binding.tvGrowingDetail.text = "Blooms at $at · ${left(s.endsAt - now)} left"
+        binding.tvGrowingDetail.text = "Blooms at $at · ${GardenText.left(s.endsAt - now)} left"
         binding.progressGrowing.progress = (p * 1000).toInt()
     }
 
@@ -220,14 +242,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             renderGrowing(s)
         }
-    }
-
-    /** "1 h 12 min", "8 min", "40 s" */
-    private fun left(ms: Long): String {
-        val sec = (ms / 1000).coerceAtLeast(0)
-        if (sec < 60) return "$sec s"
-        val min = (sec + 59) / 60
-        return if (min < 60) "$min min" else if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
     }
 
     private fun nameOf(id: String) = (SpeciesCatalog[id]?.name ?: id).lowercase()
@@ -243,6 +257,8 @@ class MainActivity : AppCompatActivity() {
     private fun openSeedPicker() {
         val snap = snapshot ?: return
         SeedPickerSheet(this, engine, lifecycleScope, snap.season) {
+            GardenSync.changed(this)
+            askForNotifications()
             lifecycleScope.launch { refreshGarden() }
         }.show()
     }
@@ -252,6 +268,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { engine.plant(stretch.id, spot) }
             if (result is GardenEngine.PlantResult.Planted) justPlanted = true
+            GardenSync.changed(this@MainActivity)
             refreshGarden()
         }
     }
@@ -266,10 +283,27 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Stop") { _, _ ->
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) { engine.giveUp() }
+                    GardenSync.changed(this@MainActivity)
                     refreshGarden()
                 }
             }
             .show()
+    }
+
+    /** Asked once, at the first stretch: the only thing we notify about is a bloom. */
+    private fun askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val asked = getSharedPreferences("rb_settings", MODE_PRIVATE)
+        if (asked.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) return
+        asked.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
+        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_PICKER = "open_picker"
+        private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     }
 
     // ── Status and stats ─────────────────────────────────────────────────────────

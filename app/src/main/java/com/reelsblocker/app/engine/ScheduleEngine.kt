@@ -31,6 +31,23 @@ class ScheduleEngine(private val context: Context) {
         }
     }
 
+    /**
+     * Would Reels be open at any point between [fromMs] and [toMs] without an unlock?
+     * A garden stretch must not grow through that time, or it would grow while Reels play.
+     */
+    fun reelsOpenDuring(fromMs: Long, toMs: Long): Boolean {
+        if (prefs.sessionActiveUntil > fromMs) return true
+        if (prefs.scheduleMode != ScheduleMode.WINDOW) return false
+        val zone = java.time.ZoneId.systemDefault()
+        var t = fromMs
+        while (t <= toMs) {
+            val time = java.time.Instant.ofEpochMilli(t).atZone(zone).toLocalTime()
+            if (isWithin(time, prefs.windowStart, prefs.windowEnd)) return true
+            t += 60_000L
+        }
+        return false
+    }
+
     /** Time-range check handling midnight wrap (e.g. 23:00–01:00). */
     private fun isWithin(now: LocalTime, start: LocalTime, end: LocalTime): Boolean {
         return if (start <= end) {

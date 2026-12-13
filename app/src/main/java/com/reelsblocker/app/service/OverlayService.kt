@@ -29,7 +29,17 @@ import com.reelsblocker.app.ui.BreathingOverlayView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.reelsblocker.app.garden.Garden
+import com.reelsblocker.app.garden.GardenEngine
+import com.reelsblocker.app.garden.GardenRules
+import com.reelsblocker.app.garden.GardenSync
+import com.reelsblocker.app.garden.Stretch
+import com.reelsblocker.app.ui.garden.ForestPainter
+import com.reelsblocker.app.ui.garden.ForestView
+import com.reelsblocker.app.ui.garden.GardenText
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -57,6 +67,9 @@ class OverlayService : Service() {
 
     private var overlayView: android.view.View? = null
     private var statsJob: kotlinx.coroutines.Job? = null
+    private var gardenJob: kotlinx.coroutines.Job? = null
+    /** The stretch growing while the block screen is up, if any. */
+    private var growing: Stretch? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -112,7 +125,6 @@ class OverlayService : Service() {
             }
         }
         LayoutInflater.from(themed).inflate(R.layout.overlay_block, view, true)
-        view.findViewById<android.view.View>(R.id.img_scene).clipToOutline = true
         overlayView = view
 
         val params = WindowManager.LayoutParams(
@@ -136,12 +148,8 @@ class OverlayService : Service() {
         statsJob?.cancel()
         statsJob = scope.launch {
             launch { Stats.today(db).collect { bindToday(view, it) } }
-            launch {
-                Stats.last7Days(db).collect {
-                    view.findViewById<TextView>(R.id.tv_chip_week).text = "${it.attempts} in 7 days"
-                }
-            }
         }
+        bindGarden(view, mode)
 
         view.findViewById<android.view.View>(R.id.btn_turn_back).setOnClickListener { turnBack() }
 
@@ -151,6 +159,8 @@ class OverlayService : Service() {
             (btn as TextView).text = "Noted. Be gentle with yourself."
             btn.isEnabled = false
         }
+
+        view.findViewById<android.view.View>(R.id.btn_plant_seed).setOnClickListener { plantSeed() }
 
         val unlock = view.findViewById<android.view.View>(R.id.btn_unlock)
         if (mode == BlockMode.INTENTION_UNLOCK) {
@@ -162,13 +172,105 @@ class OverlayService : Service() {
     }
 
     private fun bindToday(view: android.view.View, stats: PeriodStats) {
-        view.findViewById<TextView>(R.id.tv_attempts_today).text = stats.attempts.toString()
-        view.findViewById<TextView>(R.id.tv_attempts_label_today).text = "${stats.pausedLabel} today"
-        view.findViewById<TextView>(R.id.tv_chip_saved).text = stats.savedChip
-        view.findViewById<TextView>(R.id.tv_detail_today).apply {
-            text = stats.unlockLine ?: ""
-            visibility = if (stats.unlockLine == null) android.view.View.GONE else android.view.View.VISIBLE
+        view.findViewById<TextView>(R.id.tv_paused_line).text =
+            "${stats.attempts} ${stats.pausedLabel} today · ${stats.savedChip}"
+    }
+
+    // ── Garden ────────────────────────────────────────────────────────────────
+
+    /**
+     * Fills in the garden after the screen is already up, so blocking stays fast.
+     * While a stretch grows, the sprout ticks along and the unlock button says what
+     * it would cost.
+     */
+    private fun bindGarden(view: android.view.View, mode: BlockMode) {
+        gardenJob?.cancel()
+        gardenJob = scope.launch {
+            val engine = Garden.engine(applicationContext)
+            while (true) {
+                val snap = withContext(Dispatchers.IO) { engine.snapshot() }
+                growing = snap.growing?.stretch
+                renderGarden(view, mode, snap)
+                val s = growing ?: break
+                // Tick the sprout until it blooms, then show the garden it joins.
+                while (System.currentTimeMillis() < s.endsAt) {
+                    renderSprout(view, s)
+                    delay(if (engine.minuteMs < 60_000L) 500L else 5_000L)
+                }
+            }
         }
+    }
+
+    private fun renderGarden(view: android.view.View, mode: BlockMode, snap: GardenEngine.Snapshot) {
+        val s = snap.growing?.stretch
+        val grow = view.findViewById<android.view.View>(R.id.layout_growing)
+        val idle = view.findViewById<android.view.View>(R.id.layout_idle)
+        val plant = view.findViewById<TextView>(R.id.btn_plant_seed)
+        val back = view.findViewById<TextView>(R.id.btn_turn_back)
+        val unlock = view.findViewById<TextView>(R.id.btn_unlock)
+        grow.visibility = if (s != null) android.view.View.VISIBLE else android.view.View.GONE
+        idle.visibility = if (s == null) android.view.View.VISIBLE else android.view.View.GONE
+        plant.visibility = if (s == null) android.view.View.VISIBLE else android.view.View.GONE
+
+        // With a sprout to protect, turning back is the main action; otherwise planting is.
+        if (s == null) {
+            back.setBackgroundResource(R.drawable.bg_btn_outline)
+            back.setTextColor(getColor(R.color.rb_ink))
+        } else {
+            back.setBackgroundResource(R.drawable.bg_btn_primary)
+            back.setTextColor(getColor(R.color.rb_on_sage))
+        }
+        if (mode == BlockMode.INTENTION_UNLOCK) {
+            unlock.text = if (s != null) "Unlock anyway · your ${GardenText.name(s.speciesId)} will wilt"
+                          else "I have a reason to watch"
+        }
+
+        if (s != null) {
+            view.findViewById<TextView>(R.id.tv_growing_chip).text =
+                "${GardenText.title(s.speciesId)} · ${GardenText.duration(s.durationMin)} stretch"
+            view.findViewById<TextView>(R.id.tv_growing_title).text = "Your ${GardenText.name(s.speciesId)} is growing"
+            view.findViewById<TextView>(R.id.tv_planted_at).text = "Planted ${GardenText.hhmm(s.startedAt)}"
+            view.findViewById<TextView>(R.id.tv_blooms_at).text = "Blooms ${GardenText.hhmm(s.endsAt)}"
+            view.findViewById<ForestView>(R.id.forest_sprout).set(snap.plants, null)
+            renderSprout(view, s)
+            return
+        }
+
+        val season = snap.season
+        val count = snap.plants.size
+        view.findViewById<TextView>(R.id.tv_garden_name).text = "Your ${season.kind.label.lowercase()} garden"
+        view.findViewById<TextView>(R.id.tv_garden_count).text = "$count plant${if (count == 1) "" else "s"}"
+        view.findViewById<ForestView>(R.id.forest_garden).apply {
+            radius = 18f * resources.displayMetrics.density
+            set(snap.plants, null)
+        }
+        val waiting = snap.waiting.firstOrNull()
+        val newest = snap.openClearings - 1
+        val inNewest = snap.plants.count { it.spot / GardenRules.CLEARING_SIZE == newest }
+        val left = GardenRules.CLEARING_SIZE - inNewest
+        view.findViewById<TextView>(R.id.tv_garden_note).text = when {
+            waiting != null -> "Your ${GardenText.name(waiting.speciesId)} bloomed. Plant it in the app."
+            else -> "$left spot${if (left == 1) "" else "s"} left in the ${if (newest % 2 == 0) "meadow" else "pond clearing"}"
+        }
+    }
+
+    private fun renderSprout(view: android.view.View, s: Stretch) {
+        val now = System.currentTimeMillis()
+        val p = s.progressAt(now)
+        val left = s.endsAt - now
+        view.findViewById<ForestView>(R.id.forest_sprout).setSprout(ForestPainter.Sprout(s.speciesId, p))
+        view.findViewById<TextView>(R.id.tv_growing_body).text =
+            if (left < 60_000L) "Less than a minute and it blooms." else "${GardenText.left(left)} more and it blooms."
+        view.findViewById<android.widget.ProgressBar>(R.id.progress_sprout).progress = (p * 1000).toInt()
+    }
+
+    /** "Plant a seed": open the app's seed picker and step away from Instagram. */
+    private fun plantSeed() {
+        startActivity(Intent(this, com.reelsblocker.app.ui.MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(com.reelsblocker.app.ui.MainActivity.EXTRA_OPEN_PICKER, true)
+        })
+        hideOverlay()
     }
 
     /** "Turn back": leave Instagram for the home screen. */
@@ -234,6 +336,12 @@ class OverlayService : Service() {
                     }
                 })
         }
+        parent.findViewById<TextView>(R.id.tv_wilt_warning).apply {
+            val s = growing
+            visibility = if (s != null) android.view.View.VISIBLE else android.view.View.GONE
+            if (s != null) text = "Opening Reels now wilts your ${GardenText.name(s.speciesId)}. " +
+                "Your next finished stretch can nurse it back."
+        }
         val rgDuration  = parent.findViewById<android.widget.RadioGroup>(R.id.rg_duration)
         val btnSubmit   = parent.findViewById<TextView>(R.id.btn_submit_intention)
         val tvError     = parent.findViewById<TextView>(R.id.tv_intention_error)
@@ -297,7 +405,8 @@ class OverlayService : Service() {
         // Unlocking is the garden's stake: a sprout that's still growing wilts.
         val appContext = applicationContext
         scope.launch(Dispatchers.IO) {
-            com.reelsblocker.app.garden.Garden.engine(appContext).onUnlock()
+            Garden.engine(appContext).onUnlock()
+            GardenSync.syncNow(appContext)
         }
 
         hideOverlay()
@@ -335,6 +444,9 @@ class OverlayService : Service() {
         inUnlockFlow = false
         statsJob?.cancel()
         statsJob = null
+        gardenJob?.cancel()
+        gardenJob = null
+        growing = null
         releaseMediaPause()
         overlayView?.let {
             try { wm.removeView(it) } catch (_: Exception) { }

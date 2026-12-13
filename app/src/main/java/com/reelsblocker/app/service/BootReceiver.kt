@@ -13,6 +13,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             context.startService(Intent(context, OverlayService::class.java))
+            // Redraw the widget and re-arm the bloom notification.
+            com.reelsblocker.app.garden.GardenSync.changed(context)
         }
     }
 }
