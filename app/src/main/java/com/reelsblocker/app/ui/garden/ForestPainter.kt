@@ -39,8 +39,9 @@ class ForestPainter(context: Context) {
         scene.setBounds(ox.toInt(), oy.toInt(), (ox + 360f * k).toInt(), (oy + 200f * k).toInt())
         scene.draw(canvas)
 
-        // Newest plants first; with a sprout, only the far ones so it stands alone.
-        val spots = if (sprout == null) GARDEN else GARDEN.take(3) + GARDEN[3]
+        // Newest plants take the nearest spots, so a short strip still shows them.
+        // With a sprout, only the far ones, so it stands alone in front.
+        val spots = if (sprout == null) NEAR_FIRST.map { GARDEN[it] } else GARDEN.take(3) + GARDEN[3]
         val shown = plants.sortedWith(compareBy<Plant> { it.wild }.thenByDescending { it.plantedAt })
             .take(spots.size)
         for ((i, p) in shown.withIndex().sortedBy { spots[it.index].second }) {
@@ -74,5 +75,6 @@ class ForestPainter(context: Context) {
             Triple(110f, 118f, 0.55f), Triple(232f, 116f, 0.55f), Triple(300f, 120f, 0.6f),
             Triple(118f, 172f, 0.8f), Triple(250f, 160f, 0.75f), Triple(292f, 186f, 0.85f), Triple(170f, 192f, 0.9f)
         )
+        private val NEAR_FIRST = listOf(3, 4, 5, 6, 0, 1, 2)
     }
 }

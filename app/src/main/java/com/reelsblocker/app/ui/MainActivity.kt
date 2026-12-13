@@ -101,6 +101,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Keeps the widget and the bloom reminder in step whenever the app is opened.
+        GardenSync.changed(this)
         // Re-read the garden whenever its tables change, and keep the growing card ticking.
         gardenJob = lifecycleScope.launch {
             Garden.dao(this@MainActivity).changes().collectLatest { refreshGarden() }

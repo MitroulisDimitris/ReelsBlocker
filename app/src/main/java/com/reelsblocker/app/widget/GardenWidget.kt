@@ -73,8 +73,9 @@ class GardenWidget : AppWidgetProvider() {
 
             // The image fills what's left after the padding and the two text rows.
             val opts = manager.getAppWidgetOptions(id)
-            val wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 250).takeIf { it > 0 } ?: 250
-            val hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110).takeIf { it > 0 } ?: 110
+            // In portrait the widget is min-width wide and max-height tall.
+            val wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250).takeIf { it > 0 } ?: 250
+            val hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).takeIf { it > 0 } ?: 110
             val imgW = ((wDp - 24) * d).toInt().coerceIn(80, 1000)
             val imgH = ((hDp - 24 - 64) * d).toInt().coerceIn(40, 700)
             val sprout = s?.let { ForestPainter.Sprout(it.speciesId, it.progressAt(now)) }
