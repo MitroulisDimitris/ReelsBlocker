@@ -505,26 +505,12 @@
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tv_chip_saved"
-                style="@style/Rb.Chip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="≈ 0 min back · estimate" />
-        </LinearLayout>
-
         <TextView
             android:id="@+id/tv_detail_week"
             style="@style/Rb.Small"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="12dp"
             android:visibility="gone" />
 
         <!-- Navigation -->

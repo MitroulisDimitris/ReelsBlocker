@@ -16,8 +16,6 @@ interface BlockEventDao {
     @Query("SELECT COUNT(*) FROM block_events WHERE timestamp >= :since AND durationSavedMs > 0")
     fun attemptsSince(since: Long): Flow<Int>
 
-    @Query("SELECT COALESCE(SUM(durationSavedMs), 0) FROM block_events WHERE timestamp >= :since")
-    fun savedMsSince(since: Long): Flow<Long>
 
     @Query("SELECT * FROM block_events ORDER BY timestamp DESC LIMIT 100")
     fun recent(): Flow<List<BlockEvent>>

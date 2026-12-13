@@ -173,7 +173,7 @@ class OverlayService : Service() {
 
     private fun bindToday(view: android.view.View, stats: PeriodStats) {
         view.findViewById<TextView>(R.id.tv_paused_line).text =
-            "${stats.attempts} ${stats.pausedLabel} today · ${stats.savedChip}"
+            "${stats.attempts} ${stats.pausedLabel} today"
     }
 
     // ── Garden ────────────────────────────────────────────────────────────────

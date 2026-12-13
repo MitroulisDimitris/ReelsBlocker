@@ -361,7 +361,6 @@ class MainActivity : AppCompatActivity() {
                 Stats.today(db).collect {
                     binding.tvAttemptsToday.text = it.attempts.toString()
                     binding.tvAttemptsLabelToday.text = "${it.pausedLabel} today"
-                    binding.tvChipSaved.text = it.savedChip
                     binding.tvHeadline.text =
                         if (it.attempts == 0) "Nice and calm today" else "Good pauses today"
                 }

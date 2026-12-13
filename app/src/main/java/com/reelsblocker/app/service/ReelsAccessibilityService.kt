@@ -260,8 +260,8 @@ class ReelsAccessibilityService : AccessibilityService() {
 
         private const val SLOW_EVAL_MS = 150L
 
-        // Conservative estimate of an impulsive Reels session, credited at most
-        // once per cooldown window.
+        // A non-zero durationSavedMs marks a block that counts as a pause (the first in
+        // each cooldown window). The app no longer shows it as time saved.
         private const val CREDIT_PER_BLOCK_MS = 15 * 60 * 1000L
         private const val CREDIT_COOLDOWN_MS  = 15 * 60 * 1000L
 
