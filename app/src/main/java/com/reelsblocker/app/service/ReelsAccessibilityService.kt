@@ -108,8 +108,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             // Hide only on a real foreground app switch; ignore our own overlay,
             // system UI (notification shade) and system dialogs.
             // Our own screens (not our overlay windows) count as leaving Instagram.
-            val ownScreen = pkg == packageName &&
-                event.className?.toString()?.startsWith("$packageName.ui.") == true
+            val ownScreen = pkg == packageName && event.className?.toString() in OWN_SCREENS
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
@@ -265,6 +264,14 @@ class ReelsAccessibilityService : AccessibilityService() {
         // once per cooldown window.
         private const val CREDIT_PER_BLOCK_MS = 15 * 60 * 1000L
         private const val CREDIT_COOLDOWN_MS  = 15 * 60 * 1000L
+
+        /** The app's own screens. Its overlay views (block screen, breathing) are not in here. */
+        private val OWN_SCREENS = setOf(
+            "com.reelsblocker.app.ui.MainActivity",
+            "com.reelsblocker.app.ui.SettingsActivity",
+            "com.reelsblocker.app.ui.StrugglingLogActivity",
+            "com.reelsblocker.app.ui.AlbumActivity"
+        )
 
         private val HIDE_IGNORE_PACKAGES = setOf(
             "com.reelsblocker.app",  // our own overlay window
