@@ -70,9 +70,16 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
     }
 
+    // Grayscale goes back to colour a moment after leaving Instagram, so a flicker of
+    // another window (a system dialog, the share sheet) doesn't flash colour back in.
+    private val mainHandler = Handler(android.os.Looper.getMainLooper())
+    private val grayscaleOff = Runnable { Grayscale.restore(this) }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefs = AppPreferences(this)
+        // Left grey by a crash or a restart while Instagram was open.
+        Grayscale.restore(this)
         scheduleEngine = ScheduleEngine(this)
         db = AppDatabase.get(this)
 
@@ -112,6 +119,8 @@ class ReelsAccessibilityService : AccessibilityService() {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
+                mainHandler.removeCallbacks(grayscaleOff)
+                mainHandler.postDelayed(grayscaleOff, GRAYSCALE_OFF_DELAY_MS)
                 workerHandler.post {
                     if (lastBlockContext != BlockContext.NONE) {
                         Log.d(LOG_TAG, "handle: left Instagram (pkg=$pkg), hide")
@@ -124,6 +133,8 @@ class ReelsAccessibilityService : AccessibilityService() {
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             sessionPill?.setInInstagram(true)
+            mainHandler.removeCallbacks(grayscaleOff)
+            if (prefs.grayscaleEnabled) Grayscale.turnOn(this)
         }
         requestEvaluation()
     }
@@ -232,10 +243,13 @@ class ReelsAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         OverlayService.hide(this)
+        Grayscale.restore(this)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        mainHandler.removeCallbacks(grayscaleOff)
+        Grayscale.restore(this)
         if (instance === this) instance = null
         sessionPill?.stop()
         if (::workerHandler.isInitialized) {
@@ -259,6 +273,7 @@ class ReelsAccessibilityService : AccessibilityService() {
         private const val UNLOCK_FLOW_DEBOUNCE_MS = 600L
 
         private const val SLOW_EVAL_MS = 150L
+        private const val GRAYSCALE_OFF_DELAY_MS = 600L
 
         // A non-zero durationSavedMs marks a block that counts as a pause (the first in
         // each cooldown window). The app no longer shows it as time saved.

@@ -61,7 +61,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.tvWindowStart.text = "%02d:%02d".format(start.hour, start.minute)
         binding.tvWindowEnd.text   = "%02d:%02d".format(end.hour, end.minute)
 
-        binding.switchGrayscale.isChecked = prefs.grayscaleEnabled
+        binding.switchGrayscale.isChecked = prefs.grayscaleEnabled && com.reelsblocker.app.service.Grayscale.canWrite(this)
     }
 
     private fun renderPendingChanges() {
@@ -123,9 +123,34 @@ class SettingsActivity : AppCompatActivity() {
             }, t.hour, t.minute, true).show()
         }
 
-        binding.switchGrayscale.setOnCheckedChangeListener { _, checked ->
+        binding.switchGrayscale.setOnCheckedChangeListener { sw, checked ->
+            if (checked && !com.reelsblocker.app.service.Grayscale.canWrite(this)) {
+                // Android only lets a computer grant this; explain instead of pretending it works.
+                sw.isChecked = false
+                showGrayscaleSetup()
+                return@setOnCheckedChangeListener
+            }
             prefs.grayscaleEnabled = checked
+            if (!checked) com.reelsblocker.app.service.Grayscale.restore(this)
         }
+    }
+
+    private fun showGrayscaleSetup() {
+        val cmd = com.reelsblocker.app.service.Grayscale.GRANT_COMMAND
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Grayscale needs one setup step")
+            .setMessage(
+                "Android only lets an app change screen colours after a one-time permission " +
+                    "from a computer. Connect the phone with USB debugging on, then run:\n\n$cmd\n\n" +
+                    "Then turn Grayscale on here. Instagram goes grey while it's open, and your " +
+                    "own colour settings come back when you leave it."
+            )
+            .setPositiveButton("Copy command") { _, _ ->
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Grant command", cmd))
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     /**

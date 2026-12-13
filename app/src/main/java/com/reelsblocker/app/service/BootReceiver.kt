@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            // The phone may have gone off while Instagram was grey.
+            Grayscale.restore(context)
             context.startService(Intent(context, OverlayService::class.java))
             // Redraw the widget and re-arm the bloom notification.
             com.reelsblocker.app.garden.GardenSync.changed(context)

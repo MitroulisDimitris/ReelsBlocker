@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Core permissions -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -10,7 +11,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />  <!-- "Your lavender bloomed" -->
     <uses-permission android:name="android.permission.INTERNET" />          <!-- Remote config fetch -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Grayscale: requires ADB grant — android.permission.WRITE_SECURE_SETTINGS -->
+    <!-- Grayscale. Only a computer can grant it, once:
+         adb shell pm grant com.reelsblocker.app android.permission.WRITE_SECURE_SETTINGS -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="true"
