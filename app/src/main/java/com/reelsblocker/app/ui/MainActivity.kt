@@ -298,14 +298,15 @@ class MainActivity : AppCompatActivity() {
     private fun onSecretSeen(s: Secret) {
         if (s !in unlocked) return
         if (!secretStore.markFound(s, System.currentTimeMillis())) return
-        binding.btnFieldNotes.visibility = View.VISIBLE
         foundQueue.addLast(s)
+        // Sightings are reported while the garden draws; change the layout after that.
+        binding.root.post { binding.btnFieldNotes.visibility = View.VISIBLE }
         // A moment to enjoy it before the card comes up.
         binding.scene.postDelayed({ showNextFound() }, 1600)
     }
 
     private fun showNextFound() {
-        if (foundShowing || isFinishing) return
+        if (foundShowing || isFinishing || isDestroyed) return
         val s = foundQueue.removeFirstOrNull() ?: return
         foundShowing = true
         val found = secretStore.found().keys.count { it in unlocked }
