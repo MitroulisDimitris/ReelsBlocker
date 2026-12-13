@@ -40,8 +40,11 @@ class GardenEngineTest {
         engine = GardenEngine(store, clock = { now }, zone = ZoneOffset.UTC)
     }
 
-    private fun start(species: String = "lavender", minutes: Int = 60) =
-        (engine.startStretch(species, minutes) as GardenEngine.StartResult.Started).stretch
+    /** Starts a seed; with only [minutes], one of that length (each plant is its own time). */
+    private fun start(species: String? = null, minutes: Int = 60): Stretch {
+        val id = species ?: SpeciesCatalog.all.first { it.minutes == minutes && it.season == null }.id
+        return (engine.startStretch(id) as GardenEngine.StartResult.Started).stretch
+    }
 
     // ── growing and blooming ──────────────────────────────────────────────────
 
@@ -71,7 +74,7 @@ class GardenEngineTest {
 
     @Test fun onlyOneStretchAtATime() {
         val first = start()
-        val r = engine.startStretch("daisy", 30)
+        val r = engine.startStretch("daisy")
         assertTrue(r is GardenEngine.StartResult.AlreadyGrowing)
         assertEquals(first.id, (r as GardenEngine.StartResult.AlreadyGrowing).stretch.id)
     }
@@ -79,24 +82,39 @@ class GardenEngineTest {
     @Test fun canStartAgainAfterBloom() {
         start(minutes = 30)
         now += 31 * min
-        assertTrue(engine.startStretch("daisy", 30) is GardenEngine.StartResult.Started)
+        assertTrue(engine.startStretch("daisy") is GardenEngine.StartResult.Started)
     }
 
-    @Test fun rejectsUnknownSpeciesAndOddDurations() {
-        assertTrue(engine.startStretch("cactus", 60) is GardenEngine.StartResult.UnknownSpecies)
-        assertTrue(engine.startStretch("daisy", 45) is GardenEngine.StartResult.BadDuration)
+    @Test fun rejectsUnknownSpecies() {
+        assertTrue(engine.startStretch("cactus") is GardenEngine.StartResult.UnknownSpecies)
     }
 
     // ── species availability ──────────────────────────────────────────────────
 
-    @Test fun rarePlantsNeedTheLongestStretch() {
-        assertTrue(engine.startStretch("olive", 120) is GardenEngine.StartResult.NotAvailable)
-        assertTrue(engine.startStretch("olive", 240) is GardenEngine.StartResult.Started)
+    @Test fun eachStretchLastsItsSeedsTime() {
+        for ((id, minutes) in listOf("daisy" to 30, "tulip" to 60, "lavender" to 120, "olive" to 240)) {
+            val s = (engine.startStretch(id) as GardenEngine.StartResult.Started).stretch
+            assertEquals(minutes, s.durationMin)
+            assertEquals(s.startedAt + minutes * min, s.endsAt)
+            now += minutes * min
+            engine.reconcile()
+        }
+    }
+
+    @Test fun everySpeciesIsOneOfThePromiseLengths() {
+        for (sp in SpeciesCatalog.all) assertTrue(sp.id, sp.minutes in GardenRules.DURATIONS)
+        // Trees are the rare ones, and the longest promise.
+        for (sp in SpeciesCatalog.all.filter { it.rare }) assertEquals(sp.id, 240, sp.minutes)
+        // Every season offers a seed of every length.
+        for (kind in Season.Kind.values()) {
+            val season = SpeciesCatalog.all.filter { it.season == null || it.season == kind }
+            assertEquals(kind.name, GardenRules.DURATIONS, season.map { it.minutes }.distinct().sorted())
+        }
     }
 
     @Test fun seasonalPlantsOnlyInTheirSeason() {
-        assertTrue(engine.startStretch("poppy", 60) is GardenEngine.StartResult.NotAvailable) // summer, now winter
-        assertTrue(engine.startStretch("snowdrop", 60) is GardenEngine.StartResult.Started)
+        assertTrue(engine.startStretch("poppy") is GardenEngine.StartResult.NotAvailable) // summer, now winter
+        assertTrue(engine.startStretch("snowdrop") is GardenEngine.StartResult.Started)
     }
 
     // ── the stake: unlocking ──────────────────────────────────────────────────
@@ -176,7 +194,7 @@ class GardenEngineTest {
     @Test fun plantABloomInAFreeSpot() {
         val s = start(minutes = 30); now += 30 * min
         val r = engine.plant(s.id, 0) as GardenEngine.PlantResult.Planted
-        assertEquals("lavender", r.plant.speciesId)
+        assertEquals(s.speciesId, r.plant.speciesId)
         assertEquals("2026-winter", r.plant.season)
         assertEquals(Stretch.Status.PLANTED, store.stretch(s.id)!!.state)
         assertEquals(1, engine.snapshot().ownPlants)
@@ -266,7 +284,7 @@ class GardenEngineTest {
 
     @Test fun shortMinutesForOnDeviceTesting() {
         val fast = GardenEngine(store, clock = { now }, zone = ZoneOffset.UTC, minuteMs = 1_000L)
-        fast.startStretch("daisy", 30)
+        fast.startStretch("daisy")
         now += 30_000L
         assertEquals(1, fast.snapshot().waiting.size)
         assertFalse(fast.snapshot().growing != null)

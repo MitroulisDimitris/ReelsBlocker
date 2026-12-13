@@ -14,8 +14,6 @@ class GardenEngine(
     private val store: GardenStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault(),
-    /** Lengths a stretch may have, in minutes. Debug builds may allow tiny ones. */
-    private val durations: List<Int> = GardenRules.DURATIONS,
     /** How long one "minute" lasts in ms. Shortened only for testing on a device. */
     val minuteMs: Long = 60_000L
 ) {
@@ -24,7 +22,6 @@ class GardenEngine(
         data class AlreadyGrowing(val stretch: Stretch) : StartResult()
         object UnknownSpecies : StartResult()
         object NotAvailable : StartResult()
-        object BadDuration : StartResult()
     }
 
     sealed class PlantResult {
@@ -74,12 +71,13 @@ class GardenEngine(
     /** Blooms finished stretches and nurses wilted ones back. Safe to call any time. */
     fun reconcile(): Settled = store.transaction { reconcileLocked() }
 
-    fun startStretch(speciesId: String, minutes: Int): StartResult = store.transaction {
+    /** Starts a stretch with this seed; it lasts the seed's own time ([Species.minutes]). */
+    fun startStretch(speciesId: String): StartResult = store.transaction {
         reconcileLocked()
         current()?.let { return@transaction StartResult.AlreadyGrowing(it) }
         val species = SpeciesCatalog[speciesId] ?: return@transaction StartResult.UnknownSpecies
-        if (minutes !in durations) return@transaction StartResult.BadDuration
-        if (!species.availableIn(season(), minutes)) return@transaction StartResult.NotAvailable
+        if (!species.availableIn(season())) return@transaction StartResult.NotAvailable
+        val minutes = species.minutes
         val now = clock()
         val s = Stretch(
             speciesId = species.id, startedAt = now, durationMin = minutes,
