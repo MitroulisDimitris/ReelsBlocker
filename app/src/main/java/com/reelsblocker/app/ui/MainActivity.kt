@@ -24,6 +24,12 @@ import com.reelsblocker.app.garden.PlantShapes
 import com.reelsblocker.app.garden.SpeciesCatalog
 import com.reelsblocker.app.garden.Stretch
 import com.reelsblocker.app.ui.garden.GardenSceneView
+import com.reelsblocker.app.ui.garden.FoundSheet
+import com.reelsblocker.app.garden.GardenFacts
+import com.reelsblocker.app.garden.Secret
+import com.reelsblocker.app.garden.SecretRules
+import com.reelsblocker.app.garden.SecretStore
+import com.reelsblocker.app.garden.TimeOfDay
 import com.reelsblocker.app.ui.garden.SeedPickerSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,6 +57,15 @@ class MainActivity : AppCompatActivity() {
     /** Set after planting, until the screen is left, to show "Planted." */
     private var justPlanted = false
 
+    // Hidden things.
+    private lateinit var secretStore: SecretStore
+    private var facts: GardenFacts? = null
+    private var unlocked: List<Secret> = emptyList()
+    /** Set when the garden is opened; the visit's whisper is decided once facts are in. */
+    private var whisperPending = false
+    private val foundQueue = ArrayDeque<Secret>()
+    private var foundShowing = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -77,6 +92,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnPlantSeed.setOnClickListener { openSeedPicker() }
         binding.btnGiveUp.setOnClickListener { confirmGiveUp() }
         binding.scene.onSpotTapped = { spot -> plantAt(spot) }
+        secretStore = SecretStore(this)
+        binding.scene.secrets.onSeen = { s -> onSecretSeen(s) }
+        binding.scene.onPlantTapped = { p -> tellPlantStory(p) }
+        binding.btnFieldNotes.setOnClickListener {
+            startActivity(Intent(this, FieldNotesActivity::class.java))
+        }
         binding.btnPagePrev.setOnClickListener { showPage(binding.scene.page - 1) }
         binding.btnPageNext.setOnClickListener { showPage(binding.scene.page + 1) }
         pickerRequested = intent?.getBooleanExtra(EXTRA_OPEN_PICKER, false) == true
@@ -107,6 +128,9 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         // Keeps the widget and the bloom reminder in step whenever the app is opened.
         GardenSync.changed(this)
+        // Each visit counts towards the next whisper; never from the block screen.
+        secretStore.countVisit()
+        whisperPending = true
         // Re-read the garden whenever its tables change, and keep the growing card ticking.
         gardenJob = lifecycleScope.launch {
             Garden.dao(this@MainActivity).changes().collectLatest { refreshGarden() }
@@ -130,6 +154,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         binding.tvGreeting.text = greeting()
+        renderHeaderForSky()
         refreshPermissionStatus()
         refreshStatus()
         refreshStats()
@@ -151,8 +176,9 @@ class MainActivity : AppCompatActivity() {
     // ── Garden ───────────────────────────────────────────────────────────────────
 
     private suspend fun refreshGarden() {
-        val snap = withContext(Dispatchers.IO) { engine.snapshot() }
+        val (snap, f) = withContext(Dispatchers.IO) { engine.snapshot() to engine.facts() }
         snapshot = snap
+        applyFacts(f)
         renderGarden(snap)
         if (snap.waiting.isEmpty()) GardenSync.clearBloomNotification(this)
         openPickerIfRequested()
@@ -225,6 +251,96 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnPlantSeed.visibility = if (snap.growing == null) View.VISIBLE else View.GONE
+    }
+
+    // ── Hidden things ────────────────────────────────────────────────────────────
+
+    private fun applyFacts(f: GardenFacts) {
+        facts = f
+        unlocked = SecretRules.unlocked(f)
+        binding.scene.secrets.unlocked = unlocked.toSet()
+        binding.scene.secrets.rainbow =
+            f.lastComebackAt?.let { System.currentTimeMillis() - it < 24 * 60 * 60 * 1000L } == true
+        binding.btnFieldNotes.visibility = if (secretStore.found().isNotEmpty()) View.VISIBLE else View.GONE
+        if (whisperPending) {
+            whisperPending = false
+            maybeWhisper()
+        }
+    }
+
+    private fun maybeWhisper() {
+        val now = System.currentTimeMillis()
+        val s = SecretRules.whisper(
+            unlocked, secretStore.found().keys, secretStore.hinted(),
+            visit = secretStore.visits,
+            nowMs = now, lastWhisperMs = secretStore.lastWhisperAt,
+            tod = TimeOfDay.at(java.time.LocalDateTime.now())
+        ) ?: return
+        secretStore.whispered(s, now)
+        // Let the garden settle on screen first.
+        binding.tvWhisper.postDelayed({ showWhisper(s.hint) }, 2500)
+    }
+
+    /** Fades a line in over the bottom of the garden, holds it, and lets it go. */
+    private fun showWhisper(text: String, holdMs: Long = 6000) {
+        val v = binding.tvWhisper
+        v.animate().cancel()
+        v.text = text
+        v.visibility = View.VISIBLE
+        val still = !android.animation.ValueAnimator.areAnimatorsEnabled()
+        v.alpha = if (still) 1f else 0f
+        v.animate().alpha(1f).setStartDelay(0).setDuration(900).withEndAction {
+            v.animate().alpha(0f).setStartDelay(holdMs).setDuration(1400)
+                .withEndAction { v.visibility = View.GONE }
+        }
+    }
+
+    private fun onSecretSeen(s: Secret) {
+        if (s !in unlocked) return
+        if (!secretStore.markFound(s, System.currentTimeMillis())) return
+        binding.btnFieldNotes.visibility = View.VISIBLE
+        foundQueue.addLast(s)
+        // A moment to enjoy it before the card comes up.
+        binding.scene.postDelayed({ showNextFound() }, 1600)
+    }
+
+    private fun showNextFound() {
+        if (foundShowing || isFinishing) return
+        val s = foundQueue.removeFirstOrNull() ?: return
+        foundShowing = true
+        val found = secretStore.found().keys.count { it in unlocked }
+        FoundSheet(this, s, found, unlocked.size).apply {
+            setOnDismissListener {
+                foundShowing = false
+                showNextFound()
+            }
+        }.show()
+    }
+
+    /** "Lavender · planted Dec 13 · a 2 h promise", once the garden has grown into it. */
+    private fun tellPlantStory(p: com.reelsblocker.app.garden.Plant) {
+        if (Secret.PLANT_STORY !in unlocked) return
+        lifecycleScope.launch {
+            val stretch = p.stretchId?.let { id -> withContext(Dispatchers.IO) { engine.stretch(id) } }
+            val name = SpeciesCatalog[p.speciesId]?.name ?: p.speciesId
+            val date = Instant.ofEpochMilli(p.plantedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                .format(DateTimeFormatter.ofPattern("MMM d"))
+            val story = when {
+                p.wild -> "A wild ${name.lowercase()}. It was here before you."
+                stretch == null -> "$name · planted $date"
+                p.mended -> "$name · planted $date · wilted once, then came back"
+                else -> "$name · planted $date · a ${GardenText.duration(stretch.durationMin)} promise"
+            }
+            showWhisper(story, holdMs = 3500)
+            onSecretSeen(Secret.PLANT_STORY)
+        }
+    }
+
+    /** The header sits on the sky; at night it needs light text. */
+    private fun renderHeaderForSky() {
+        val night = TimeOfDay.at(java.time.LocalDateTime.now()) == TimeOfDay.NIGHT
+        binding.tvGardenTitle.setTextColor(if (night) 0xFFF5EEE4.toInt() else getColor(R.color.rb_ink))
+        binding.tvGardenSub.setTextColor(if (night) 0xFFD6D9E2.toInt() else 0xFF55605A.toInt())
     }
 
     private fun renderGrowing(s: Stretch?) {

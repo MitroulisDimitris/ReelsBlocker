@@ -43,6 +43,12 @@ class GardenSceneView @JvmOverloads constructor(
 
     /** Called with the global spot index when the user taps a glowing spot. */
     var onSpotTapped: ((Int) -> Unit)? = null
+    /** Called when the user taps one of their plants (it rustles). */
+    var onPlantTapped: ((Plant) -> Unit)? = null
+    /** The hidden things; the activity tells it what's unlocked and listens for finds. */
+    val secrets = SecretLayer()
+    /** The time of day the sky is showing. */
+    val timeOfDay: TimeOfDay get() = life.tod
 
     private val scene = ContextCompat.getDrawable(context, R.drawable.garden_scene)!!
     /** The scene drawable is slow to draw; it's rendered once per size. */
@@ -52,6 +58,24 @@ class GardenSceneView @JvmOverloads constructor(
     private val t0 = SystemClock.uptimeMillis()
     private var lastClockCheck = 0L
     private val flowers = mutableListOf<android.graphics.PointF>()
+    private var onScreenSince = 0.0
+    /** After a tap, frames keep coming for a few seconds even when animations are off. */
+    private var busyUntil = 0.0
+    /** Spot → when it was tapped, in seconds; it rustles for a moment. */
+    private val rustles = HashMap<Int, Double>()
+
+    init {
+        life.onShootingStar = { secrets.shootingStarSeen() }
+    }
+
+    private fun seconds() = (SystemClock.uptimeMillis() - t0) / 1000.0
+
+    private fun rustle(spot: Int, t: Double): Float {
+        val r = rustles[spot] ?: return 0f
+        val k = t - r
+        if (k > 1.2) { rustles.remove(spot); return 0f }
+        return (5 * (1 - k / 1.2) * kotlin.math.sin(k * 18)).toFloat()
+    }
 
     private var plants: Map<Int, Plant> = emptyMap()
     private var freeSpots: Set<Int> = emptySet()
@@ -91,6 +115,8 @@ class GardenSceneView @JvmOverloads constructor(
         life.tod = TimeOfDay.at(now)
         life.season = Season.of(now.toLocalDate()).kind
         life.moonPhase = Moon.phase(System.currentTimeMillis())
+        secrets.now = now
+        secrets.tod = life.tod
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -108,7 +134,7 @@ class GardenSceneView @JvmOverloads constructor(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         // Coming back to the app: the clock may have moved on, and the frame loop restarts.
-        if (visibility == VISIBLE) { lastClockCheck = 0L; invalidate() }
+        if (visibility == VISIBLE) { lastClockCheck = 0L; onScreenSince = seconds(); invalidate() }
     }
 
     private fun sceneBitmap(): Bitmap? {
@@ -161,18 +187,22 @@ class GardenSceneView @JvmOverloads constructor(
             lastClockCheck = nowMs
         }
         life.still = !ValueAnimator.areAnimatorsEnabled()
+        secrets.still = life.still
         val t = (nowMs - t0) / 1000.0
         val k = k
 
         canvas.save()
         canvas.scale(k, k)
         life.drawSky(canvas, t)
+        secrets.drawSky(canvas, t)
         canvas.restore()
         sceneBitmap()?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         canvas.save()
         canvas.scale(k, k)
         life.drawRobin(canvas, t)
+        secrets.drawGround(canvas, t)
         canvas.restore()
+        val gust = secrets.gust(t)
 
         val glowing = waitingName != null
         for ((i, it) in items.withIndex()) {
@@ -182,7 +212,8 @@ class GardenSceneView @JvmOverloads constructor(
                 val w = PLANT_BASE * it.scale * k
                 val h = w * 160f / 120f
                 // The design's soil line (151 of 160) sits on the spot.
-                painter.draw(canvas, it.shapes, x, y + h * 9f / 160f, w, life.sway(it.spot + i, t))
+                painter.draw(canvas, it.shapes, x, y + h * 9f / 160f, w,
+                    life.sway(it.spot + i, t, gust) + rustle(it.spot, t))
             } else {
                 val rw = 44f * it.scale * k
                 val rh = rw * 0.42f
@@ -203,10 +234,11 @@ class GardenSceneView @JvmOverloads constructor(
         life.drawFireflies(canvas, t)
         life.drawBee(canvas, t, flowers)
         life.drawButterfly(canvas, t)
+        secrets.drawOver(canvas, t, onScreenSince)
         canvas.restore()
 
         // Next frame, about 30 a second, only while something can move.
-        if (!life.still) postInvalidateDelayed(FRAME_MS)
+        if (!life.still || t < busyUntil) postInvalidateDelayed(FRAME_MS)
     }
 
     private fun hitRect(it: Item, out: Rect) {
@@ -224,15 +256,44 @@ class GardenSceneView @JvmOverloads constructor(
             .minByOrNull { (it.x * k - px).let { d -> d * d } + (it.y * k - py).let { d -> d * d } }
     }
 
+    /** The planted plant under a touch, nearest first. */
+    private fun plantAt(px: Float, py: Float): Item? {
+        val k = k
+        return items.filter { it.shapes != null && plants[it.spot] != null }
+            .filter {
+                val w = PLANT_BASE * it.scale * k
+                val h = w * 160f / 120f
+                px in it.x * k - w * 0.32f..it.x * k + w * 0.32f && py in it.y * k - h * 0.8f..it.y * k + 6f * k
+            }
+            .maxByOrNull { it.y } // the one in front
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val k = k
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> return spotAt(event.x, event.y) != null
+            MotionEvent.ACTION_DOWN -> return spotAt(event.x, event.y) != null ||
+                plantAt(event.x, event.y) != null ||
+                secrets.hits(event.x / k, event.y / k, seconds())
             MotionEvent.ACTION_UP -> {
-                val hit = spotAt(event.x, event.y) ?: return false
-                playSoundEffect(android.view.SoundEffectConstants.CLICK)
-                onSpotTapped?.invoke(hit.spot)
-                return true
+                spotAt(event.x, event.y)?.let { hit ->
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK)
+                    onSpotTapped?.invoke(hit.spot)
+                    return true
+                }
+                plantAt(event.x, event.y)?.let { hit ->
+                    rustles[hit.spot] = seconds()
+                    busyUntil = seconds() + 2
+                    plants[hit.spot]?.let { p -> onPlantTapped?.invoke(p) }
+                    invalidate()
+                    return true
+                }
+                if (secrets.tap(event.x / k, event.y / k, seconds())) {
+                    busyUntil = seconds() + 6
+                    invalidate()
+                    return true
+                }
+                return false
             }
         }
         return super.onTouchEvent(event)

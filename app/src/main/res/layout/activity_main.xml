@@ -55,6 +55,18 @@
                         android:text="Dec 1 – Feb 28" />
                 </LinearLayout>
 
+                <!-- Appears after the first find. -->
+                <ImageView
+                    android:id="@+id/btn_field_notes"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_scene_button"
+                    android:contentDescription="Field notes"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_field_notes"
+                    android:visibility="gone" />
+
                 <ImageView
                     android:id="@+id/btn_album"
                     android:layout_width="44dp"
@@ -74,6 +86,29 @@
                     android:scaleType="center"
                     android:src="@drawable/ic_settings" />
             </LinearLayout>
+
+            <!-- A whisper from the garden, now and then; or a plant's story when tapped. -->
+            <TextView
+                android:id="@+id/tv_whisper"
+                style="@style/Rb.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginStart="64dp"
+                android:layout_marginEnd="64dp"
+                android:layout_marginBottom="18dp"
+                android:accessibilityLiveRegion="polite"
+                android:alpha="0"
+                android:background="@drawable/bg_whisper"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:textColor="#3E4A40"
+                android:textSize="15sp"
+                android:textStyle="italic"
+                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/btn_page_prev"

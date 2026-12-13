@@ -285,7 +285,8 @@ class ReelsAccessibilityService : AccessibilityService() {
             "com.reelsblocker.app.ui.MainActivity",
             "com.reelsblocker.app.ui.SettingsActivity",
             "com.reelsblocker.app.ui.StrugglingLogActivity",
-            "com.reelsblocker.app.ui.AlbumActivity"
+            "com.reelsblocker.app.ui.AlbumActivity",
+            "com.reelsblocker.app.ui.FieldNotesActivity"
         )
 
         private val HIDE_IGNORE_PACKAGES = setOf(

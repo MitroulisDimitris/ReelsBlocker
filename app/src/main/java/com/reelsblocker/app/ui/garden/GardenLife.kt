@@ -28,6 +28,8 @@ class GardenLife {
     /** 0 new … 0.5 full … 1. */
     var moonPhase = 0.5
     var still = false
+    /** Told when a shooting star crosses while the garden is on screen. */
+    var onShootingStar: (() -> Unit)? = null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -111,6 +113,7 @@ class GardenLife {
         val cycle = 53.0
         val k = (t % cycle) / 1.1  // the streak lasts 1.1 s at the start of each cycle
         if (k > 1.0) return
+        onShootingStar?.invoke()
         val n = (t / cycle).toInt()
         val x0 = 60f + (n * 83 % 220)
         val y0 = 30f + (n * 41 % 60)

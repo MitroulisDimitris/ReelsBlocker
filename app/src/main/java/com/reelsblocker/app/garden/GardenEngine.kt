@@ -156,6 +156,26 @@ class GardenEngine(
         }
     }
 
+    fun stretch(id: Long): Stretch? = store.transaction { store.stretch(id) }
+
+    /** What the garden has been through, every season together; it decides which hidden things appear. */
+    fun facts(): GardenFacts = store.transaction {
+        reconcileLocked()
+        val seasons = (listOf(ensureSeason().id) + store.seasons()).distinct()
+        val bySeason = seasons.map { store.plantsInSeason(it) }
+        val own = bySeason.flatten().filter { !it.wild }
+        // Every stretch that bloomed: waiting to be planted, or planted.
+        val bloomed = store.stretchesWithStatus(Stretch.Status.BLOOMED) +
+            store.stretchesWithStatus(Stretch.Status.PLANTED)
+        GardenFacts(
+            ownPlants = own.size,
+            filledClearing = bySeason.any { it.size >= GardenRules.CLEARING_SIZE },
+            cameBack = bloomed.any { it.mended },
+            keptFourHours = bloomed.any { !it.mended && it.durationMin >= 240 },
+            lastComebackAt = bloomed.filter { it.mended }.mapNotNull { it.endedAt }.maxOrNull()
+        )
+    }
+
     // ── internals (call inside a transaction) ───────────────────────────────────
 
     private fun current(): Stretch? = store.stretchesWithStatus(Stretch.Status.GROWING).firstOrNull()

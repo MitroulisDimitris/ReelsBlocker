@@ -290,6 +290,25 @@ class GardenEngineTest {
         assertFalse(fast.snapshot().growing != null)
     }
 
+    @Test fun factsForTheHiddenThings() {
+        val f0 = engine.facts()
+        assertEquals(0, f0.ownPlants)
+        assertFalse(f0.filledClearing || f0.cameBack || f0.keptFourHours)
+        // A wilt, then a 4 h tree that blooms and nurses it back.
+        start("basil"); engine.onUnlock()
+        val tree = start("olive"); now += 240 * min
+        engine.reconcile()
+        engine.plant(tree.id, 0)
+        val f = engine.facts()
+        assertEquals(1, f.ownPlants)
+        assertTrue(f.keptFourHours)
+        assertTrue(f.cameBack)
+        assertEquals(now, f.lastComebackAt)
+        // 2 wild + 7 own fill the first clearing.
+        repeat(6) { plantNext() }
+        assertTrue(engine.facts().filledClearing)
+    }
+
     @Test fun albumKeepsEverySeasonNewestFirst() {
         val s1 = start("lavender", 120)
         now += 120 * min
