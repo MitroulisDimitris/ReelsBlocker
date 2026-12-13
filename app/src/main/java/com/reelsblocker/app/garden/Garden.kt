@@ -25,4 +25,17 @@ object Garden {
     }
 
     fun dao(context: Context): GardenDao = AppDatabase.get(context).gardenDao()
+
+    /**
+     * The time of day the garden shows: the real clock, unless a debug build has the
+     * "garden_tod" preference set (DAWN, DAY, DUSK or NIGHT) for testing.
+     */
+    fun timeOfDay(context: Context): TimeOfDay {
+        val app = context.applicationContext
+        if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            app.getSharedPreferences("rb_settings", Context.MODE_PRIVATE).getString("garden_tod", null)
+                ?.let { runCatching { TimeOfDay.valueOf(it) }.getOrNull() }?.let { return it }
+        }
+        return TimeOfDay.at(java.time.LocalDateTime.now())
+    }
 }

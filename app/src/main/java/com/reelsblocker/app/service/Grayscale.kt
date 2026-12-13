@@ -66,7 +66,9 @@ object Grayscale {
         val cr = context.contentResolver
         try {
             val mode = prefs.getInt(KEY_SAVED_MODE, -1)
-            if (mode >= 0) Settings.Secure.putInt(cr, MODE, mode)
+            // Never set before: put it back to unset, so Android's own colour correction
+            // doesn't start in grayscale later.
+            if (mode >= 0) Settings.Secure.putInt(cr, MODE, mode) else Settings.Secure.putString(cr, MODE, null)
             Settings.Secure.putInt(cr, ENABLED, prefs.getInt(KEY_SAVED_ENABLED, 0))
             prefs.edit().putBoolean(KEY_APPLIED, false).commit()
         } catch (e: SecurityException) {

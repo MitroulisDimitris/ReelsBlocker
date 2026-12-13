@@ -76,23 +76,28 @@ class GardenLife {
         c.drawCircle(x, y, r, fill)
     }
 
+    private val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    }
+
     private fun drawMoon(c: Canvas, x: Float, y: Float, r: Float) {
-        fill.color = 0x33F3EBD3
-        c.drawCircle(x, y, r * 1.7f, fill)
+        // 0 at new moon, 1 at full.
+        val p = moonPhase
+        val lit = (if (p <= 0.5) p / 0.5 else (1 - p) / 0.5).toFloat()
+        val haloAlpha = (0x20 + 0x40 * lit).toInt()
+        glow.shader = RadialGradient(x, y, r * 2.2f, intArrayOf(0xF3EBD3 or (haloAlpha shl 24), 0x00F3EBD3),
+            floatArrayOf(0.4f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(x, y, r * 2.2f, glow)
+        // The lit part: the disc with a second disc cut out of it, slid left while waxing,
+        // right while waning.
+        c.saveLayer(x - r - 2f, y - r - 2f, x + r + 2f, y + r + 2f, null)
         fill.color = 0xFFF3EBD3.toInt()
         c.drawCircle(x, y, r, fill)
-        // The unlit part: a sky-coloured disc slid across, left while waxing, right while waning.
-        val p = moonPhase
-        val lit = if (p <= 0.5) p / 0.5 else (1 - p) / 0.5
-        if (lit < 0.97) {
-            val dx = (2 * r * lit).toFloat() * (if (p <= 0.5) -1 else 1)
-            c.save()
-            path.reset(); path.addCircle(x, y, r + 0.5f, Path.Direction.CW)
-            c.clipPath(path)
-            fill.color = 0xF0303C58.toInt()
-            c.drawCircle(x + dx, y, r + 1f, fill)
-            c.restore()
+        if (lit < 0.97f) {
+            val dx = 2 * r * lit * (if (p <= 0.5) -1 else 1)
+            c.drawCircle(x + dx, y, r + 0.5f, cut)
         }
+        c.restore()
     }
 
     private val stars = List(22) { i -> floatArrayOf((i * 97 % 380 + 5).toFloat(), (12 + i * 37 % 190).toFloat(), 2.5f + i % 4, i * 0.7f) }
@@ -107,14 +112,20 @@ class GardenLife {
         fill.alpha = 255
     }
 
+    /** Seconds before the first shooting star of this visit. */
+    private val starDelay = 30.0 + kotlin.random.Random.nextDouble(25.0)
+
     /** Now and then, a streak across the night sky (about once a minute). */
     private fun drawShootingStar(c: Canvas, t: Double) {
         if (still) return
+        // About once a minute, but never right as the garden opens: it has to be waited for.
         val cycle = 53.0
-        val k = (t % cycle) / 1.1  // the streak lasts 1.1 s at the start of each cycle
+        val tt = t - starDelay
+        if (tt < 0) return
+        val k = (tt % cycle) / 1.1  // the streak lasts 1.1 s
         if (k > 1.0) return
         onShootingStar?.invoke()
-        val n = (t / cycle).toInt()
+        val n = (tt / cycle).toInt()
         val x0 = 60f + (n * 83 % 220)
         val y0 = 30f + (n * 41 % 60)
         val x = x0 + 120f * k.toFloat()
@@ -144,8 +155,8 @@ class GardenLife {
     /** Dusk warms and night darkens the land; dawn lays a slow mist over the meadow. */
     fun drawTint(c: Canvas, t: Double) {
         when (tod) {
-            TimeOfDay.NIGHT -> { tintPaint.color = 0x7318223A; c.drawRect(0f, 200f, 390f, 640f, tintPaint) }
-            TimeOfDay.DUSK -> { tintPaint.color = 0x24F09664; c.drawRect(0f, 200f, 390f, 640f, tintPaint) }
+            TimeOfDay.NIGHT -> landTint(c, 0x7318223A)
+            TimeOfDay.DUSK -> landTint(c, 0x24F09664)
             TimeOfDay.DAWN -> {
                 fill.color = 0x40FFFFFF
                 for (i in 0 until 3) {
@@ -156,6 +167,17 @@ class GardenLife {
             }
             TimeOfDay.DAY -> Unit
         }
+    }
+
+    private var tintFor = 0
+
+    /** Over the land only, fading in above the hills so no edge shows against the sky. */
+    private fun landTint(c: Canvas, color: Int) {
+        if (tintFor != color) {
+            tintPaint.shader = LinearGradient(0f, 196f, 0f, 252f, color and 0x00FFFFFF, color, Shader.TileMode.CLAMP)
+            tintFor = color
+        }
+        c.drawRect(0f, 196f, 390f, 640f, tintPaint)
     }
 
     /** How far a plant leans now, in degrees: about 1.5°, each plant out of step. */
@@ -277,15 +299,16 @@ class GardenLife {
         c.drawRect(x - 0.6f, y - 5f, x + 0.6f, y + 5f, fill)
     }
 
-    /** In winter daylight a robin visits the bench for a while, about every minute. */
+    /** In winter daylight a robin visits by the bench for a while, about every minute. */
     fun drawRobin(c: Canvas, t: Double) {
         if (season != Season.Kind.WINTER || tod != TimeOfDay.DAY) return
         val k = if (still) 5.0 else (t + 30) % 63.0
         if (k > 22.0) return
         val hop = if (!still && k < 1.0) (-14 * sin(k * PI)).toFloat() else 0f
         val peck = if (!still && (k % 6.0) in 3.0..3.4) 2f else 0f
-        val x = 168f
-        val y = 395f + hop
+        // On the ground in front of the bench, so it never lands on the sleeping cat.
+        val x = 146f
+        val y = 432f + hop
         fill.color = 0xFF7E6250.toInt()
         c.drawOval(x - 7f, y - 9f, x + 6f, y, fill)            // body
         c.drawCircle(x + 5f, y - 10f + peck, 4f, fill)          // head

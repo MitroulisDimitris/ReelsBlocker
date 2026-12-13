@@ -60,8 +60,8 @@ class SecretLayer {
     // ── where things are ────────────────────────────────────────────────────────
 
     private fun inPond(x: Float, y: Float): Boolean {
-        val dx = (x - 90f) / 64f
-        val dy = (y - 440f) / 26f
+        val dx = (x - 90f) / 60f
+        val dy = (y - 440f) / 21f
         return dx * dx + dy * dy <= 1f
     }
     private fun onBench(x: Float, y: Float) = x in 156f..204f && y in 374f..414f

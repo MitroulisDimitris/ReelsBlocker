@@ -76,14 +76,14 @@ class SeedPickerSheet(
                     val cell = inflater.inflate(R.layout.item_seed, row, false)
                     (cell.layoutParams as LinearLayout.LayoutParams).marginEnd = if (i < 3) gap else 0
                     row.addView(cell)
+                    // Every cell in the row, even an empty one, takes the tier's plant size.
+                    val pv = cell.findViewById<PlantView>(R.id.plant)
+                    pv.layoutParams = pv.layoutParams.apply { width = plantW.toInt(); height = (plantW * 4 / 3).toInt() }
                     if (sp == null) {
                         cell.visibility = View.INVISIBLE
                         continue
                     }
-                    cell.findViewById<PlantView>(R.id.plant).apply {
-                        set(sp.id, soil = false)
-                        layoutParams = layoutParams.apply { width = plantW.toInt(); height = (plantW * 4 / 3).toInt() }
-                    }
+                    pv.set(sp.id, soil = false)
                     cell.findViewById<TextView>(R.id.tv_name).text = sp.name.removeSuffix(" tree")
                     cell.findViewById<TextView>(R.id.tv_tag).apply {
                         when {

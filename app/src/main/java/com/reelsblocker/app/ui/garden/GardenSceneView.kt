@@ -112,7 +112,7 @@ class GardenSceneView @JvmOverloads constructor(
     /** Reads the clock and the moon; cheap, done once a minute while drawing. */
     private fun updateSky() {
         val now = LocalDateTime.now()
-        life.tod = TimeOfDay.at(now)
+        life.tod = com.reelsblocker.app.garden.Garden.timeOfDay(context)
         life.season = Season.of(now.toLocalDate()).kind
         life.moonPhase = Moon.phase(System.currentTimeMillis())
         secrets.now = now
@@ -281,15 +281,17 @@ class GardenSceneView @JvmOverloads constructor(
                     onSpotTapped?.invoke(hit.spot)
                     return true
                 }
+                // The pond, the bench and the others come first: a plant in front of the
+                // pond shouldn't swallow the taps that wake the frog.
+                if (secrets.tap(event.x / k, event.y / k, seconds())) {
+                    busyUntil = seconds() + 6
+                    invalidate()
+                    return true
+                }
                 plantAt(event.x, event.y)?.let { hit ->
                     rustles[hit.spot] = seconds()
                     busyUntil = seconds() + 2
                     plants[hit.spot]?.let { p -> onPlantTapped?.invoke(p) }
-                    invalidate()
-                    return true
-                }
-                if (secrets.tap(event.x / k, event.y / k, seconds())) {
-                    busyUntil = seconds() + 6
                     invalidate()
                     return true
                 }

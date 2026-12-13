@@ -274,7 +274,7 @@ class MainActivity : AppCompatActivity() {
             unlocked, secretStore.found().keys, secretStore.hinted(),
             visit = secretStore.visits,
             nowMs = now, lastWhisperMs = secretStore.lastWhisperAt,
-            tod = TimeOfDay.at(java.time.LocalDateTime.now())
+            tod = Garden.timeOfDay(this)
         ) ?: return
         secretStore.whispered(s, now)
         // Let the garden settle on screen first.
@@ -339,7 +339,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The header sits on the sky; at night it needs light text. */
     private fun renderHeaderForSky() {
-        val night = TimeOfDay.at(java.time.LocalDateTime.now()) == TimeOfDay.NIGHT
+        val night = Garden.timeOfDay(this) == TimeOfDay.NIGHT
         binding.tvGardenTitle.setTextColor(if (night) 0xFFF5EEE4.toInt() else getColor(R.color.rb_ink))
         binding.tvGardenSub.setTextColor(if (night) 0xFFD6D9E2.toInt() else 0xFF55605A.toInt())
     }
