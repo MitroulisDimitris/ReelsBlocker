@@ -107,8 +107,11 @@ class ReelsAccessibilityService : AccessibilityService() {
         if (pkg != INSTAGRAM_PACKAGE) {
             // Hide only on a real foreground app switch; ignore our own overlay,
             // system UI (notification shade) and system dialogs.
+            // Our own screens (not our overlay windows) count as leaving Instagram.
+            val ownScreen = pkg == packageName &&
+                event.className?.toString()?.startsWith("$packageName.ui.") == true
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                pkg != null && pkg !in HIDE_IGNORE_PACKAGES && !isKeyboard(pkg)) {
+                pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
                 workerHandler.post {
                     if (lastBlockContext != BlockContext.NONE) {

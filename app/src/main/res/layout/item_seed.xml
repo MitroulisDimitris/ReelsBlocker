@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:background="@drawable/bg_seed"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <com.reelsblocker.app.ui.garden.PlantView
+        android:id="@+id/plant"
+        android:layout_width="52dp"
+        android:layout_height="69dp"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/tv_name"
+        style="@style/Rb.Label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:maxLines="1"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/tv_tag"
+        style="@style/Rb.Small"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="15dp"
+        android:textSize="11sp" />
+</LinearLayout>

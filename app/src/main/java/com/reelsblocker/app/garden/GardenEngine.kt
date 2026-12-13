@@ -17,7 +17,7 @@ class GardenEngine(
     /** Lengths a stretch may have, in minutes. Debug builds may allow tiny ones. */
     private val durations: List<Int> = GardenRules.DURATIONS,
     /** How long one "minute" lasts in ms. Shortened only for testing on a device. */
-    private val minuteMs: Long = 60_000L
+    val minuteMs: Long = 60_000L
 ) {
     sealed class StartResult {
         data class Started(val stretch: Stretch) : StartResult()
@@ -56,6 +56,18 @@ class GardenEngine(
         /** Plants the user grew this season (wild starters excluded). */
         val ownPlants: Int get() = plants.count { !it.wild }
     }
+
+    /** One season as the album shows it. */
+    data class SeasonSummary(
+        val season: Season,
+        val plants: List<Plant>,
+        val ownPlants: Int,
+        val clearings: Int,
+        val rarePlants: Int,
+        /** Longest stretch kept to the end this season, in minutes; 0 if none. */
+        val longestMin: Int,
+        val isCurrent: Boolean
+    )
 
     fun season(): Season = Season.of(Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate())
 
@@ -120,6 +132,30 @@ class GardenEngine(
             openClearings = open,
             freeSpots = (0 until open * GardenRules.CLEARING_SIZE).filter { it !in taken }
         )
+    }
+
+    /** Every season with plants, newest first; the current one is always included. */
+    fun album(): List<SeasonSummary> = store.transaction {
+        reconcileLocked()
+        val current = ensureSeason()
+        val ids = (listOf(current.id) + store.seasons()).distinct()
+            .mapNotNull { runCatching { Season.parse(it) }.getOrNull() }
+            .sortedByDescending { it.start }
+        ids.map { season ->
+            val plants = store.plantsInSeason(season.id).sortedBy { it.spot }
+            val own = plants.filter { !it.wild }
+            SeasonSummary(
+                season = season,
+                plants = plants,
+                ownPlants = own.size,
+                clearings = if (plants.isEmpty()) 0 else plants.maxOf { it.spot } / GardenRules.CLEARING_SIZE + 1,
+                rarePlants = own.count { SpeciesCatalog[it.speciesId]?.rare == true },
+                // Only stretches that were kept to the end; a revived one wasn't.
+                longestMin = own.filter { !it.mended }
+                    .mapNotNull { p -> p.stretchId?.let { store.stretch(it)?.durationMin } }.maxOrNull() ?: 0,
+                isCurrent = season == current
+            )
+        }
     }
 
     // ── internals (call inside a transaction) ───────────────────────────────────

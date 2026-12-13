@@ -271,4 +271,33 @@ class GardenEngineTest {
         assertEquals(1, fast.snapshot().waiting.size)
         assertFalse(fast.snapshot().growing != null)
     }
+
+    @Test fun albumKeepsEverySeasonNewestFirst() {
+        val s1 = start("lavender", 120)
+        now += 120 * min
+        engine.plant(s1.id, 0)
+        now = at(2027, 3, 2, 9, 0)  // spring
+        val album = engine.album()
+        assertEquals(listOf("2027-spring", "2026-winter"), album.map { it.season.id })
+        assertTrue(album[0].isCurrent)
+        val winter = album[1]
+        assertEquals(1, winter.ownPlants)
+        assertEquals(3, winter.plants.size)  // two wild starters + lavender
+        assertEquals(120, winter.longestMin)
+        assertEquals(1, winter.clearings)
+    }
+
+    @Test fun everySpeciesHasADrawing() {
+        for (sp in SpeciesCatalog.all) {
+            assertTrue(sp.id, PlantShapes.knows(sp.id))
+            for (g in listOf(0f, 0.05f, 0.5f, 1f)) for (st in PlantShapes.State.values()) {
+                val shapes = PlantShapes.build(sp.id, g, st)
+                assertTrue(shapes.isNotEmpty())
+                // Nothing may be drawn far outside the 120 x 160 box.
+                shapes.filterIsInstance<PlantShapes.Shape.Oval>().forEach {
+                    assertTrue("${sp.id} $g $st", it.cx in -10f..130f && it.cy in -10f..165f)
+                }
+            }
+        }
+    }
 }

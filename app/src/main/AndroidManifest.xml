@@ -35,6 +35,12 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
+        <!-- Seasons album -->
+        <activity
+            android:name=".ui.AlbumActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
         <!-- Struggling log screen -->
         <activity
             android:name=".ui.StrugglingLogActivity"

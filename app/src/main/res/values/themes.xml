@@ -16,5 +16,39 @@
         <item name="android:navigationBarColor">@color/rb_ground</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Rb.Dialog</item>
+    </style>
+
+    <!-- Dialogs: rounded cream card, serif title, sentence-case sage buttons -->
+    <style name="ThemeOverlay.Rb.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">@color/rb_surface</item>
+        <item name="colorPrimary">@color/rb_sage</item>
+        <item name="shapeAppearanceMediumComponent">@style/Rb.DialogShape</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Rb.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Rb.DialogBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Rb.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Rb.DialogButton</item>
+    </style>
+    <style name="Rb.DialogShape" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+    <style name="Rb.DialogTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:fontFamily">@font/rb_serif</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/rb_ink</item>
+    </style>
+    <style name="Rb.DialogBody" parent="MaterialAlertDialog.MaterialComponents.Body.Text">
+        <item name="android:fontFamily">@font/rb_sans</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/rb_muted</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+    <style name="Rb.DialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/rb_sans_bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/rb_sage</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 </resources>
