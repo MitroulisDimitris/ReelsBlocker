@@ -210,7 +210,7 @@ class SettingsActivity : AppCompatActivity() {
         prefs.blockMode = newMode
         binding.tvBlockModeNote.text = when (newMode) {
             BlockMode.INTENTION_UNLOCK -> "Saved. The block screen now offers an unlock with a reason."
-            BlockMode.FULL_BLOCK -> "Saved. Reels can’t be opened now."
+            BlockMode.FULL_BLOCK -> "Saved. After today’s allowance, Reels stay closed."
         }
     }
 

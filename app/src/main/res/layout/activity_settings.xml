@@ -77,7 +77,7 @@
                     style="@style/Rb.ChoiceCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Unlock with a reason\nA breathing pause, then you write why. Needed for the garden." />
+                    android:text="Unlock with a reason\nOnce today’s allowance is used: a breathing pause, then you write why. Needed for the garden." />
 
                 <RadioButton
                     android:id="@+id/rb_full_block"
@@ -85,7 +85,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Full block\nReels can’t be opened at all." />
+                    android:text="Full block\nOnce today’s allowance is used, Reels stay closed." />
             </RadioGroup>
 
             <TextView
@@ -138,7 +138,7 @@
                     style="@style/Rb.ChoiceCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="None\nReels only open through an unlock." />
+                    android:text="None\nReels only open through your allowance or an unlock." />
 
                 <RadioButton
                     android:id="@+id/rb_window"
