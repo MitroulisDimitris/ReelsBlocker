@@ -56,4 +56,7 @@ dependencies {
 
     // WorkManager (for 24h pending change enforcement)
     implementation 'androidx.work:work-runtime-ktx:2.9.0'
+
+    // Tests (garden rules run on the JVM)
+    testImplementation 'junit:junit:4.13.2'
 }

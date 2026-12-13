@@ -57,6 +57,11 @@ class AppPreferences(context: Context) {
         get() = prefs.getLong(KEY_SESSION_UNTIL, 0L)
         set(value) = prefs.edit().putLong(KEY_SESSION_UNTIL, value).apply()
 
+    /** True while the block screen has muted media; written synchronously so a crash can't lose it. */
+    var mutedByBlock: Boolean
+        get() = prefs.getBoolean("muted_by_block", false)
+        set(value) { prefs.edit().putBoolean("muted_by_block", value).commit() }
+
     var windowStart: LocalTime
         get() = LocalTime.of(
             prefs.getInt(KEY_WINDOW_START_H, 21),

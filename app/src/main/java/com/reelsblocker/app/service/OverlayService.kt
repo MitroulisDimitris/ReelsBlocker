@@ -64,6 +64,8 @@ class OverlayService : Service() {
         prefs = AppPreferences(this)
         db = AppDatabase.get(this)
         startForeground(NOTIFICATION_ID, buildNotification())
+        // If we crashed while blocking, give the user their sound back.
+        releaseMediaPause()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -292,6 +294,12 @@ class OverlayService : Service() {
         // Countdown pill over Instagram; blocks again the moment the session ends.
         ReelsAccessibilityService.instance?.startSession(until)
 
+        // Unlocking is the garden's stake: a sprout that's still growing wilts.
+        val appContext = applicationContext
+        scope.launch(Dispatchers.IO) {
+            com.reelsblocker.app.garden.Garden.engine(appContext).onUnlock()
+        }
+
         hideOverlay()
     }
 
@@ -351,17 +359,40 @@ class OverlayService : Service() {
     }
     private var holdingFocus = false
 
+    /**
+     * Silences Reels while the block screen is up. Audio focus alone isn't reliable:
+     * Instagram sometimes keeps the sound going behind the overlay. So the media
+     * stream is muted as well, but only if the user hadn't muted it already, and it's
+     * restored on hide. The flag is persisted so a crash can't leave the phone muted.
+     */
     private fun pauseBackgroundMedia() {
         val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
         holdingFocus = am.requestAudioFocus(focusRequest) ==
             android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!am.isStreamMute(android.media.AudioManager.STREAM_MUSIC)) {
+            try {
+                am.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0
+                )
+                prefs.mutedByBlock = true
+            } catch (_: SecurityException) { } // Do Not Disturb can refuse volume changes
+        }
     }
 
     private fun releaseMediaPause() {
-        if (!holdingFocus) return
         val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
-        am.abandonAudioFocusRequest(focusRequest)
-        holdingFocus = false
+        if (prefs.mutedByBlock) {
+            try {
+                am.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0
+                )
+            } catch (_: SecurityException) { }
+            prefs.mutedByBlock = false
+        }
+        if (holdingFocus) {
+            am.abandonAudioFocusRequest(focusRequest)
+            holdingFocus = false
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
