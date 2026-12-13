@@ -325,6 +325,20 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- What keeps it alive, in one line. -->
+            <TextView
+                android:id="@+id/tv_growing_rule"
+                style="@style/Rb.Small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_rule"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:textColor="@color/rb_sage_ink" />
+
             <TextView
                 android:id="@+id/btn_give_up"
                 style="@style/Rb.Button.Text"

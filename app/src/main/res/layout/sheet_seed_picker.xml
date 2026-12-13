@@ -53,7 +53,7 @@
             android:layout_marginTop="12dp"
             android:paddingStart="4dp"
             android:textColor="@color/rb_muted"
-            android:text="Each plant is a promise of its own time. Small ones are short, trees take the longest." />
+            android:text="Each plant is a promise of its own time: stay off Reels until it blooms. The rest of Instagram is fine. Only unlocking Reels with a reason wilts it." />
 
         <TextView
             android:id="@+id/tv_picker_error"

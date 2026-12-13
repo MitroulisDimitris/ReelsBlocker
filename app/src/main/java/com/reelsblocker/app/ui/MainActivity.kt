@@ -355,6 +355,7 @@ class MainActivity : AppCompatActivity() {
         val at = Instant.ofEpochMilli(s.endsAt).atZone(ZoneId.systemDefault()).toLocalTime()
             .format(DateTimeFormatter.ofPattern("HH:mm"))
         binding.tvGrowingDetail.text = "Blooms at $at · ${GardenText.left(s.endsAt - now)} left"
+        binding.tvGrowingRule.text = GardenText.keepRule(s.endsAt, prefs.allowance.minutes())
         binding.progressGrowing.progress = (p * 1000).toInt()
     }
 
@@ -381,7 +382,8 @@ class MainActivity : AppCompatActivity() {
         val snap = snapshot ?: return
         SeedPickerSheet(this, engine, lifecycleScope, snap.season) {
             GardenSync.changed(this)
-            askForNotifications()
+            // The keeping note first; the notification question only once it's closed.
+            explainKeepingOnce(then = ::askForNotifications)
             lifecycleScope.launch { refreshGarden() }
         }.show()
     }
@@ -413,6 +415,30 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** After the very first planting: how to keep it alive, in three lines. */
+    private fun explainKeepingOnce(then: () -> Unit) {
+        val p = getSharedPreferences("rb_settings", MODE_PRIVATE)
+        if (p.getBoolean(KEY_EXPLAINED_KEEPING, false)) { then(); return }
+        p.edit().putBoolean(KEY_EXPLAINED_KEEPING, true).apply()
+        lifecycleScope.launch {
+            val s = withContext(Dispatchers.IO) { engine.snapshot() }.growing?.stretch
+                ?: return@launch then()
+            val name = nameOf(s.speciesId)
+            val minutes = prefs.allowance.minutes()
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle("How to keep your $name")
+                .setMessage(
+                    "• It grows until ${GardenText.hhmm(s.endsAt)}, whatever you do on your phone.\n\n" +
+                        "• Use Instagram as usual: the feed, messages and Search are fine." +
+                        (if (minutes > 0) " So are your $minutes free minutes of Reels a day." else "") + "\n\n" +
+                        "• Unlocking Reels with a reason, or stopping it, wilts it. Your next finished plant nurses it back."
+                )
+                .setPositiveButton("Got it", null)
+                .setOnDismissListener { then() }
+                .show()
+        }
+    }
+
     /** Asked once, at the first stretch: the only thing we notify about is a bloom. */
     private fun askForNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
@@ -427,6 +453,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_PICKER = "open_picker"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        private const val KEY_EXPLAINED_KEEPING = "explained_keeping"
     }
 
     // ── Status and stats ─────────────────────────────────────────────────────────

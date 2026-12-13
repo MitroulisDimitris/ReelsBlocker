@@ -146,8 +146,45 @@ class ReelsAccessibilityService : AccessibilityService() {
         sessionPill?.start(untilMs)
     }
 
-    /** "Turn back" on the block screen: leave Instagram for the home screen. */
-    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    /**
+     * "Turn back" on the block screen: back to where the user was in Instagram, not out of it.
+     * On the Reels tab that's the Home tab. On a reel opened from the feed, a chat or Search,
+     * it's one step back. If that still shows Reels, the Home tab; only if that fails too,
+     * the phone's home screen. The block screen stays up until the reel is gone.
+     */
+    fun turnBack() {
+        workerHandler.post {
+            val ok = if (lastBlockContext == BlockContext.REELS_TAB) clickHomeTab() else false
+            if (!ok) performGlobalAction(GLOBAL_ACTION_BACK)
+            workerHandler.postDelayed({ afterTurnBack(firstTry = true) }, TURN_BACK_CHECK_MS)
+        }
+    }
+
+    /** Worker thread. Did turning back leave Reels? If not, try the Home tab, then leave. */
+    private fun afterTurnBack(firstTry: Boolean) {
+        val root = rootInActiveWindow
+        if (root == null || root.packageName?.toString() != INSTAGRAM_PACKAGE ||
+            nodeMatcher.evaluate(root).context == BlockContext.NONE) {
+            if (lastBlockContext != BlockContext.NONE) hideOverlay()
+            return
+        }
+        if (firstTry && clickHomeTab()) {
+            workerHandler.postDelayed({ afterTurnBack(firstTry = false) }, TURN_BACK_CHECK_MS)
+            return
+        }
+        Log.d(LOG_TAG, "turnBack: still on Reels, leaving Instagram")
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        hideOverlay()
+    }
+
+    /** Taps Instagram's Home tab, if it's on screen. */
+    private fun clickHomeTab(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != INSTAGRAM_PACKAGE) return false
+        val tab = root.findAccessibilityNodeInfosByViewId(HOME_TAB_ID).firstOrNull { it.isVisibleToUser }
+            ?: return false
+        return tab.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString()
@@ -327,6 +364,8 @@ class ReelsAccessibilityService : AccessibilityService() {
         private const val UNLOCK_FLOW_DEBOUNCE_MS = 600L
 
         private const val SLOW_EVAL_MS = 150L
+        private const val TURN_BACK_CHECK_MS = 600L
+        private const val HOME_TAB_ID = "com.instagram.android:id/feed_tab"
         private const val GRAYSCALE_OFF_DELAY_MS = 600L
 
         // A non-zero durationSavedMs marks a block that counts as a pause (the first in

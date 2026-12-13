@@ -265,7 +265,8 @@ class OverlayService : Service() {
         val left = s.endsAt - now
         view.findViewById<ForestView>(R.id.forest_sprout).setSprout(ForestPainter.Sprout(s.speciesId, p))
         view.findViewById<TextView>(R.id.tv_growing_body).text =
-            if (left < 60_000L) "Less than a minute and it blooms." else "${GardenText.left(left)} more and it blooms."
+            (if (left < 60_000L) "Less than a minute and it blooms." else "${GardenText.left(left)} more and it blooms.") +
+                "\nTurning back keeps it safe."
         view.findViewById<android.widget.ProgressBar>(R.id.progress_sprout).progress = (p * 1000).toInt()
     }
 
@@ -278,19 +279,25 @@ class OverlayService : Service() {
         hideOverlay()
     }
 
-    /** "Turn back": leave Instagram for the home screen. */
+    /** "Turn back": back to where the user was in Instagram (see [ReelsAccessibilityService.turnBack]). */
     private fun turnBack() {
         overlayView?.let {
             (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .hideSoftInputFromWindow(it.windowToken, 0)
         }
-        val wentHome = ReelsAccessibilityService.instance?.goHome() == true
-        if (!wentHome) {
-            startActivity(Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
+        inUnlockFlow = false
+        val service = ReelsAccessibilityService.instance
+        if (service != null) {
+            // Instagram must get the Back, not our window (the intention form takes focus).
+            overlayView?.let { setOverlayFocusable(it, false) }
+            // The service hides the block screen once the reel is gone.
+            service.turnBack()
+            return
         }
+        startActivity(Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
         hideOverlay()
     }
 
