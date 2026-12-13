@@ -3,18 +3,7 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="390dp" android:height="640dp"
     android:viewportWidth="390" android:viewportHeight="640">
-    <path
-        android:pathData="M0.0,0.0 h390.0 v640.0 h-390.0 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="640">
-                <item android:offset="0" android:color="#DCE7E3"/>
-                <item android:offset="1" android:color="#F4ECE0"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:pathData="M256.0,150.0 a36.0,36.0 0 1,0 72.0,0 a36.0,36.0 0 1,0 -72.0,0 Z"
-        android:fillColor="#F7E3D0" />
+    <!-- Sky and sun are drawn by GardenSceneView, which follows the time of day. -->
     <path
         android:pathData="M0 238 C60 200 120 214 180 226 C240 238 300 196 390 214 L390 300 L0 300 Z"
         android:fillColor="#CFDBD3" />

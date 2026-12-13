@@ -2,11 +2,14 @@ package com.reelsblocker.app.ui.garden
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -16,15 +19,23 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.reelsblocker.app.R
 import com.reelsblocker.app.garden.GardenRules
+import com.reelsblocker.app.garden.Moon
 import com.reelsblocker.app.garden.Plant
 import com.reelsblocker.app.garden.PlantShapes
+import com.reelsblocker.app.garden.Season
 import com.reelsblocker.app.garden.SpeciesCatalog
+import com.reelsblocker.app.garden.TimeOfDay
+import java.time.LocalDateTime
 import kotlin.math.max
 
 /**
  * The garden: a forest meadow drawn from the 390 × 640 design, with plants standing at
  * fixed spots. Each page holds two clearings: the near meadow, then the pond clearing
  * behind it. Empty spots glow while a bloom is waiting to be planted.
+ *
+ * It's alive, slowly: the sky follows the clock, plants sway, and visitors come now and
+ * then ([GardenLife]). Frames are drawn only while the view is on screen, about 30 a
+ * second; with Android's "Remove animations" it stays still.
  */
 class GardenSceneView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
@@ -34,7 +45,13 @@ class GardenSceneView @JvmOverloads constructor(
     var onSpotTapped: ((Int) -> Unit)? = null
 
     private val scene = ContextCompat.getDrawable(context, R.drawable.garden_scene)!!
+    /** The scene drawable is slow to draw; it's rendered once per size. */
+    private var sceneBitmap: Bitmap? = null
     private val painter = PlantPainter()
+    private val life = GardenLife()
+    private val t0 = SystemClock.uptimeMillis()
+    private var lastClockCheck = 0L
+    private val flowers = mutableListOf<android.graphics.PointF>()
 
     private var plants: Map<Int, Plant> = emptyMap()
     private var freeSpots: Set<Int> = emptySet()
@@ -68,6 +85,42 @@ class GardenSceneView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Reads the clock and the moon; cheap, done once a minute while drawing. */
+    private fun updateSky() {
+        val now = LocalDateTime.now()
+        life.tod = TimeOfDay.at(now)
+        life.season = Season.of(now.toLocalDate()).kind
+        life.moonPhase = Moon.phase(System.currentTimeMillis())
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        sceneBitmap?.recycle()
+        sceneBitmap = null
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        sceneBitmap?.recycle()
+        sceneBitmap = null
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        // Coming back to the app: the clock may have moved on, and the frame loop restarts.
+        if (visibility == VISIBLE) { lastClockCheck = 0L; invalidate() }
+    }
+
+    private fun sceneBitmap(): Bitmap? {
+        if (width <= 0 || height <= 0) return null
+        sceneBitmap?.let { return it }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            scene.setBounds(0, 0, width, height)
+            scene.draw(Canvas(it))
+            sceneBitmap = it
+        }
+    }
+
     private fun rebuildItems() {
         val first = page * SPOTS_PER_PAGE
         val out = mutableListOf<Item>()
@@ -86,6 +139,12 @@ class GardenSceneView @JvmOverloads constructor(
             }
         }
         items = out.sortedBy { it.y }
+        // Flower heads, for the bees to visit (design units).
+        flowers.clear()
+        for (it in items) if (it.shapes != null) {
+            val h = PLANT_BASE * it.scale * 160f / 120f
+            flowers += android.graphics.PointF(it.x, it.y - h * 0.62f)
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -96,18 +155,34 @@ class GardenSceneView @JvmOverloads constructor(
     private val k get() = width / SCENE_W
 
     override fun onDraw(canvas: Canvas) {
-        scene.setBounds(0, 0, width, height)
-        scene.draw(canvas)
+        val nowMs = SystemClock.uptimeMillis()
+        if (nowMs - lastClockCheck > 60_000L || lastClockCheck == 0L) {
+            updateSky()
+            lastClockCheck = nowMs
+        }
+        life.still = !ValueAnimator.areAnimatorsEnabled()
+        val t = (nowMs - t0) / 1000.0
         val k = k
+
+        canvas.save()
+        canvas.scale(k, k)
+        life.drawSky(canvas, t)
+        canvas.restore()
+        sceneBitmap()?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        canvas.save()
+        canvas.scale(k, k)
+        life.drawRobin(canvas, t)
+        canvas.restore()
+
         val glowing = waitingName != null
-        for (it in items) {
+        for ((i, it) in items.withIndex()) {
             val x = it.x * k
             val y = it.y * k
             if (it.shapes != null) {
                 val w = PLANT_BASE * it.scale * k
                 val h = w * 160f / 120f
                 // The design's soil line (151 of 160) sits on the spot.
-                painter.draw(canvas, it.shapes, x, y + h * 9f / 160f, w)
+                painter.draw(canvas, it.shapes, x, y + h * 9f / 160f, w, life.sway(it.spot + i, t))
             } else {
                 val rw = 44f * it.scale * k
                 val rh = rw * 0.42f
@@ -120,6 +195,18 @@ class GardenSceneView @JvmOverloads constructor(
                 canvas.drawOval(x - rw / 2, y - rh / 2, x + rw / 2, y + rh / 2, ringStroke)
             }
         }
+
+        canvas.save()
+        canvas.scale(k, k)
+        life.drawTint(canvas, t)
+        life.drawWeather(canvas, t)
+        life.drawFireflies(canvas, t)
+        life.drawBee(canvas, t, flowers)
+        life.drawButterfly(canvas, t)
+        canvas.restore()
+
+        // Next frame, about 30 a second, only while something can move.
+        if (!life.still) postInvalidateDelayed(FRAME_MS)
     }
 
     private fun hitRect(it: Item, out: Rect) {
@@ -195,6 +282,7 @@ class GardenSceneView @JvmOverloads constructor(
     }
 
     companion object {
+        private const val FRAME_MS = 33L
         const val SCENE_W = 390f
         const val SCENE_H = 640f
         /** Plant width at the front of the scene, in design units. */

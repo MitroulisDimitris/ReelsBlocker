@@ -26,7 +26,8 @@ class ForestPainter(context: Context) {
     private val plantPainter = PlantPainter()
     private val clip = Path()
 
-    fun draw(canvas: Canvas, w: Float, h: Float, radius: Float, plants: List<Plant>, sprout: Sprout?) {
+    /** [t] in seconds sways the plants gently; null draws them still (the widget). */
+    fun draw(canvas: Canvas, w: Float, h: Float, radius: Float, plants: List<Plant>, sprout: Sprout?, t: Double? = null) {
         canvas.save()
         if (radius > 0f) {
             clip.reset()
@@ -51,17 +52,20 @@ class ForestPainter(context: Context) {
                 p.speciesId, 1f,
                 if (p.mended) PlantShapes.State.MENDED else PlantShapes.State.GROWING, soil = false
             )
-            plantPainter.draw(canvas, shapes, ox + x * k, oy + y * k + pw * 160f / 120f * 9f / 160f, pw)
+            plantPainter.draw(canvas, shapes, ox + x * k, oy + y * k + pw * 160f / 120f * 9f / 160f, pw, sway(t, i))
         }
         if (sprout != null) {
             val pw = h * 0.75f
             val ph = pw * 160f / 120f
             val shapes = PlantShapes.build(sprout.speciesId, sprout.growth, PlantShapes.State.GROWING, soil = true)
             // Soil line (151 of 160) sits at 94% of the height, as in the design.
-            plantPainter.draw(canvas, shapes, w / 2f, h * 0.94f + ph * 9f / 160f, pw)
+            plantPainter.draw(canvas, shapes, w / 2f, h * 0.94f + ph * 9f / 160f, pw, sway(t, 7))
         }
         canvas.restore()
     }
+
+    private fun sway(t: Double?, i: Int): Float =
+        if (t == null) 0f else (1.5 * kotlin.math.sin(2 * Math.PI * t / (5.0 + i % 3) + i * 1.3)).toFloat()
 
     fun bitmap(w: Int, h: Int, radius: Float, plants: List<Plant>, sprout: Sprout?): Bitmap {
         val b = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)

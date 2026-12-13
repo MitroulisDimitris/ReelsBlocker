@@ -19,11 +19,13 @@ class PlantPainter {
 
     /**
      * Draws a plant whose 120 × 160 box is [width] wide, with the bottom of the box at
-     * ([centerX], [bottomY]).
+     * ([centerX], [bottomY]). [swayDeg] leans it from where it meets the soil.
      */
-    fun draw(canvas: Canvas, shapes: List<Shape>, centerX: Float, bottomY: Float, width: Float) {
+    fun draw(canvas: Canvas, shapes: List<Shape>, centerX: Float, bottomY: Float, width: Float, swayDeg: Float = 0f) {
         val k = width / 120f
         canvas.save()
+        // The soil line is at 151 of 160.
+        if (swayDeg != 0f) canvas.rotate(swayDeg, centerX, bottomY - 9f * k)
         canvas.translate(centerX - 60f * k, bottomY - 160f * k)
         canvas.scale(k, k)
         for (s in shapes) drawShape(canvas, s)
