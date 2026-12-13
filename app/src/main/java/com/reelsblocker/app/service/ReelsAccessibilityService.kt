@@ -59,6 +59,47 @@ class ReelsAccessibilityService : AccessibilityService() {
         evaluateNow()
     }
 
+    // ── Daily allowance (worker thread) ─────────────────────────────────────────
+    /** elapsedRealtime when the current stretch of watching started counting; 0 = not spending. */
+    private var spendingSince = 0L
+    private val allowanceTick = object : Runnable {
+        override fun run() {
+            if (spendingSince == 0L) return
+            val left = chargeAllowance()
+            sessionPill?.showAllowance(left)
+            if (left <= 0L) {
+                // Used up: the next evaluation shows the block screen.
+                stopSpending()
+                requestEvaluation()
+            } else {
+                workerHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    /** Adds the time since the last charge to today's use. Returns what's left. */
+    private fun chargeAllowance(): Long {
+        val now = SystemClock.elapsedRealtime()
+        val delta = now - spendingSince
+        spendingSince = now
+        return prefs.allowance.spend(delta)
+    }
+
+    private fun startSpending() {
+        if (spendingSince != 0L) return
+        spendingSince = SystemClock.elapsedRealtime()
+        sessionPill?.showAllowance(prefs.allowance.remainingMs())
+        workerHandler.postDelayed(allowanceTick, 1000L)
+    }
+
+    private fun stopSpending() {
+        if (spendingSince == 0L) return
+        chargeAllowance()
+        spendingSince = 0L
+        workerHandler.removeCallbacks(allowanceTick)
+        sessionPill?.showAllowance(null)
+    }
+
     // Debounced hide for the fullscreen viewer, whose tree briefly drops out
     // between Reels while swiping. Cancelled if a fresh block fires first.
     private var hidePending = false
@@ -119,6 +160,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
+                workerHandler.post { stopSpending() }
                 mainHandler.removeCallbacks(grayscaleOff)
                 mainHandler.postDelayed(grayscaleOff, GRAYSCALE_OFF_DELAY_MS)
                 workerHandler.post {
@@ -163,6 +205,8 @@ class ReelsAccessibilityService : AccessibilityService() {
     private fun handle(eval: Evaluation) {
         val context = eval.context
         if (context == BlockContext.NONE) {
+            // No reel on screen: the allowance pauses.
+            stopSpending()
             if (lastBlockContext == BlockContext.NONE) return
             val inUnlockFlow = OverlayService.inUnlockFlow
             if (lastBlockContext == BlockContext.HOME_REEL || inUnlockFlow) {
@@ -186,12 +230,21 @@ class ReelsAccessibilityService : AccessibilityService() {
 
         // Access allowed (schedule window or active intention session) — don't block.
         if (scheduleEngine.isAccessAllowedNow()) {
+            stopSpending()
             if (lastBlockContext != BlockContext.NONE) {
                 Log.d(LOG_TAG, "handle: access allowed, hide")
                 hideOverlay()
             }
             return
         }
+
+        // Today's allowance: Reels just play, and the clock runs while a reel is on screen.
+        if (prefs.allowance.remainingMs() > 0L) {
+            if (lastBlockContext != BlockContext.NONE) hideOverlay()
+            startSpending()
+            return
+        }
+        stopSpending()
 
         if (lastBlockContext != BlockContext.NONE) {
             // Already showing. Only resize if Instagram's tab bar appeared/disappeared/moved.
@@ -253,6 +306,7 @@ class ReelsAccessibilityService : AccessibilityService() {
         if (instance === this) instance = null
         sessionPill?.stop()
         if (::workerHandler.isInitialized) {
+            if (spendingSince != 0L) chargeAllowance()
             workerHandler.removeCallbacksAndMessages(null)
             workerThread.quitSafely()
         }

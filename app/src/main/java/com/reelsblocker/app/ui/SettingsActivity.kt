@@ -29,6 +29,7 @@ class SettingsActivity : AppCompatActivity() {
             .forEach { it.styleTitleAndDetail() }
 
         prefs = AppPreferences(this)
+        buildAllowanceChoices()
         renderCurrentSettings()
         renderPendingChanges()
         setupListeners()
@@ -62,6 +63,43 @@ class SettingsActivity : AppCompatActivity() {
         binding.tvWindowEnd.text   = "%02d:%02d".format(end.hour, end.minute)
 
         binding.switchGrayscale.isChecked = prefs.grayscaleEnabled && com.reelsblocker.app.service.Grayscale.canWrite(this)
+
+        syncingAllowance = true
+        allowanceIds.entries.firstOrNull { it.value == prefs.allowance.minutes() }?.let { binding.rgAllowance.check(it.key) }
+        syncingAllowance = false
+    }
+
+    private val allowanceIds = mutableMapOf<Int, Int>()
+    private var syncingAllowance = false
+
+    private fun buildAllowanceChoices() {
+        val d = resources.displayMetrics.density
+        val choices = com.reelsblocker.app.engine.Allowance.CHOICES
+        choices.forEachIndexed { i, m ->
+            val rb = android.widget.RadioButton(this, null, 0, com.reelsblocker.app.R.style.Rb_Choice).apply {
+                id = View.generateViewId()
+                text = if (m == 0) "Off" else "$m min"
+                isClickable = true
+                isFocusable = true
+            }
+            allowanceIds[rb.id] = m
+            binding.rgAllowance.addView(rb, android.widget.RadioGroup.LayoutParams(0, (48 * d).toInt(), 1f)
+                .apply { if (i < choices.size - 1) marginEnd = (8 * d).toInt() })
+        }
+        binding.rgAllowance.setOnCheckedChangeListener { _, id ->
+            if (syncingAllowance) return@setOnCheckedChangeListener
+            val m = allowanceIds[id] ?: return@setOnCheckedChangeListener
+            when (prefs.allowance.change(m)) {
+                com.reelsblocker.app.engine.Allowance.Change.Applied ->
+                    binding.tvAllowanceNote.text = if (m == 0) "Saved. No free Reels time each day." else "Saved. $m min a day, from now."
+                is com.reelsblocker.app.engine.Allowance.Change.Staged -> {
+                    showStagedToast("$m min a day will apply in 24 hours.")
+                    // The live value stays selected until then.
+                    renderCurrentSettings()
+                }
+            }
+            renderPendingChanges()
+        }
     }
 
     private fun renderPendingChanges() {
@@ -74,6 +112,9 @@ class SettingsActivity : AppCompatActivity() {
                         it.windowStartH, it.windowStartM, it.windowEndH, it.windowEndM)
                 }
                 what to remaining
+            },
+            prefs.allowance.pending?.let {
+                "Daily allowance $it min" to (prefs.allowance.pendingAppliesAt - System.currentTimeMillis())
             }
         )
 
@@ -92,6 +133,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.btnCancelPending.setOnClickListener {
             prefs.pendingScheduleChange = null
+            prefs.allowance.cancelPending()
             PendingChangesWorker.cancel(this)
             renderPendingChanges()
             renderCurrentSettings()

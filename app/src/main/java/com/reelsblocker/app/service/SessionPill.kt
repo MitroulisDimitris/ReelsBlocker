@@ -12,7 +12,8 @@ import android.widget.TextView
 import com.reelsblocker.app.R
 
 /**
- * The small countdown shown over Instagram while an unlocked session runs.
+ * The small countdown shown over Instagram while an unlocked session runs, or while
+ * the daily allowance is being spent ("12:40 left today").
  *
  * It lives in the accessibility service because only that service may add a
  * TYPE_ACCESSIBILITY_OVERLAY window. That window type needs no extra permission
@@ -29,6 +30,12 @@ class SessionPill(
     private var view: View? = null
     private var until = 0L
     private var inInstagram = true
+    private var allowanceShown = false
+    // Reels drop off screen for a moment while swiping; don't flicker the pill.
+    private val hideAllowance = Runnable {
+        allowanceShown = false
+        if (until == 0L) removeNow()
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -56,6 +63,28 @@ class SessionPill(
         }
     }
 
+    /**
+     * Shows what's left of today's allowance while it's being spent; null hides it after a
+     * short grace. An unlocked session's countdown takes precedence. Safe from any thread.
+     */
+    fun showAllowance(leftMs: Long?) {
+        main.post {
+            if (until > System.currentTimeMillis()) return@post
+            if (leftMs == null) {
+                if (allowanceShown) {
+                    main.removeCallbacks(hideAllowance)
+                    main.postDelayed(hideAllowance, 1200L)
+                }
+                return@post
+            }
+            main.removeCallbacks(hideAllowance)
+            ensureView()
+            applyVisibility()
+            allowanceShown = true
+            view?.findViewById<TextView>(R.id.tv_timer)?.text = format(leftMs) + " today"
+        }
+    }
+
     fun stop() {
         main.post { removeNow() }
     }
@@ -70,6 +99,8 @@ class SessionPill(
 
     private fun removeNow() {
         main.removeCallbacks(tick)
+        main.removeCallbacks(hideAllowance)
+        allowanceShown = false
         until = 0L
         view?.let {
             try { wm.removeView(it) } catch (_: Exception) { }

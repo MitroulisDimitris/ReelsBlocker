@@ -82,6 +82,29 @@ class AppPreferences(context: Context) {
             .putInt(KEY_WINDOW_END_M, value.minute)
             .apply()
 
+    // ── Daily allowance ───────────────────────────────────────────────────────
+
+    /** The daily Reels allowance, kept in these preferences. */
+    val allowance: com.reelsblocker.app.engine.Allowance by lazy {
+        com.reelsblocker.app.engine.Allowance(object : com.reelsblocker.app.engine.Allowance.Store {
+            override var minutes: Int
+                get() = prefs.getInt("allowance_minutes", com.reelsblocker.app.engine.Allowance.DEFAULT_MINUTES)
+                set(v) { prefs.edit().putInt("allowance_minutes", v).apply() }
+            override var day: String?
+                get() = prefs.getString("allowance_day", null)
+                set(v) { prefs.edit().putString("allowance_day", v).apply() }
+            override var usedMs: Long
+                get() = prefs.getLong("allowance_used_ms", 0L)
+                set(v) { prefs.edit().putLong("allowance_used_ms", v).apply() }
+            override var pendingMinutes: Int?
+                get() = prefs.getInt("allowance_pending", -1).takeIf { it >= 0 }
+                set(v) { prefs.edit().putInt("allowance_pending", v ?: -1).apply() }
+            override var pendingAt: Long
+                get() = prefs.getLong("allowance_pending_at", 0L)
+                set(v) { prefs.edit().putLong("allowance_pending_at", v).apply() }
+        })
+    }
+
     // ── Grayscale ─────────────────────────────────────────────────────────────
 
     var grayscaleEnabled: Boolean

@@ -172,8 +172,11 @@ class OverlayService : Service() {
     }
 
     private fun bindToday(view: android.view.View, stats: PeriodStats) {
+        val paused = "${stats.attempts} ${stats.pausedLabel} today"
+        // The block screen only shows once the allowance is used up; say so.
+        val minutes = com.reelsblocker.app.data.AppPreferences(this).allowance.minutes()
         view.findViewById<TextView>(R.id.tv_paused_line).text =
-            "${stats.attempts} ${stats.pausedLabel} today"
+            if (minutes > 0) "Today’s $minutes min of Reels are used\n$paused" else paused
     }
 
     // ── Garden ────────────────────────────────────────────────────────────────

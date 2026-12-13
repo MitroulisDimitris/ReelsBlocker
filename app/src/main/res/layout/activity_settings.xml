@@ -96,6 +96,29 @@
                 android:layout_marginTop="8dp"
                 android:text="Changes apply right away." />
 
+            <!-- Daily allowance -->
+            <TextView
+                style="@style/Rb.Heading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="Daily allowance" />
+
+            <RadioGroup
+                android:id="@+id/rg_allowance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:id="@+id/tv_allowance_note"
+                style="@style/Rb.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Reels play until it’s used, counting only while a reel is on screen. It resets at midnight. Lowering it applies now; raising it waits 24 hours." />
+
             <!-- Schedule -->
             <TextView
                 style="@style/Rb.Heading"

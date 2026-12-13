@@ -440,6 +440,13 @@ class MainActivity : AppCompatActivity() {
                 val min = ((prefs.sessionActiveUntil - System.currentTimeMillis()) / 60_000) + 1
                 "Unlocked for about $min more min"
             }
+            prefs.allowance.remainingMs() > 0L -> {
+                val left = ((prefs.allowance.remainingMs() + 59_999) / 60_000)
+                "$left of ${prefs.allowance.minutes()} min of Reels left today · counts only while watching"
+            }
+            prefs.allowance.minutes() > 0 && prefs.blockMode == BlockMode.INTENTION_UNLOCK ->
+                "Today’s ${prefs.allowance.minutes()} min are used · unlock with a reason"
+            prefs.allowance.minutes() > 0 -> "Today’s ${prefs.allowance.minutes()} min are used · blocked until tomorrow"
             prefs.blockMode == BlockMode.INTENTION_UNLOCK -> "Reels are blocked · unlock with a reason"
             else -> "Reels are blocked · full block"
         }
