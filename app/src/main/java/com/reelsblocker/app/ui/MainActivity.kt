@@ -86,7 +86,8 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_PICKER, false)) {
             pickerRequested = true
-            snapshot?.let { openPickerIfRequested() }
+            // Re-read first: a bloom may have arrived while the app was in the background.
+            lifecycleScope.launch { refreshGarden() }
         }
     }
 
@@ -94,9 +95,12 @@ class MainActivity : AppCompatActivity() {
     private var pickerRequested = false
 
     private fun openPickerIfRequested() {
+        val snap = snapshot ?: return // asked again once the garden has loaded
         if (!pickerRequested) return
         pickerRequested = false
-        if (snapshot?.growing == null) openSeedPicker()
+        // A bloom waiting to be planted comes first: the garden is already showing
+        // its glowing spots, so a picker on top would only hide them.
+        if (snap.growing == null && snap.waiting.isEmpty()) openSeedPicker()
     }
 
     override fun onStart() {

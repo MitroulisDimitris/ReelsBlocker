@@ -108,6 +108,7 @@ class GardenWidget : AppWidgetProvider() {
                     if (waiting != null) "Your ${GardenText.name(waiting.speciesId)} bloomed" else "")
                 v.setViewVisibility(R.id.w_left, View.GONE)
                 v.setViewVisibility(R.id.w_plant, View.VISIBLE)
+                v.setTextViewText(R.id.w_plant, if (waiting != null) "Plant it" else "Plant a seed")
                 v.setChronometer(R.id.w_left, 0, null, false)
                 val plant = PendingIntent.getActivity(
                     context, 11, Intent(context, MainActivity::class.java)

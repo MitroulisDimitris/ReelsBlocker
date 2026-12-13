@@ -245,11 +245,13 @@ class OverlayService : Service() {
             set(snap.plants, null)
         }
         val waiting = snap.waiting.firstOrNull()
+        view.findViewById<TextView>(R.id.btn_plant_seed).text =
+            if (waiting != null) "Plant your ${GardenText.name(waiting.speciesId)}" else "Plant a seed"
         val newest = snap.openClearings - 1
         val inNewest = snap.plants.count { it.spot / GardenRules.CLEARING_SIZE == newest }
         val left = GardenRules.CLEARING_SIZE - inNewest
         view.findViewById<TextView>(R.id.tv_garden_note).text = when {
-            waiting != null -> "Your ${GardenText.name(waiting.speciesId)} bloomed. Plant it in the app."
+            waiting != null -> "Your ${GardenText.name(waiting.speciesId)} bloomed. Find it a spot in your garden."
             else -> "$left spot${if (left == 1) "" else "s"} left in the ${if (newest % 2 == 0) "meadow" else "pond clearing"}"
         }
     }

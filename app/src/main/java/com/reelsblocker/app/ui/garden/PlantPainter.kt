@@ -3,7 +3,7 @@ package com.reelsblocker.app.ui.garden
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import androidx.core.graphics.PathParser
+import com.reelsblocker.app.garden.PathData
 import com.reelsblocker.app.garden.PlantShapes
 import com.reelsblocker.app.garden.PlantShapes.Shape
 
@@ -80,6 +80,16 @@ class PlantPainter {
 
     companion object {
         private val cache = HashMap<String, Path>()
-        private fun path(d: String): Path = cache.getOrPut(d) { PathParser.createPathFromPathData(d) }
+        private fun path(d: String): Path = cache.getOrPut(d) {
+            Path().apply {
+                for (c in PathData.parse(d)) when (c) {
+                    is PathData.Cmd.Move -> moveTo(c.x, c.y)
+                    is PathData.Cmd.Line -> lineTo(c.x, c.y)
+                    is PathData.Cmd.Quad -> quadTo(c.cx, c.cy, c.x, c.y)
+                    is PathData.Cmd.Cubic -> cubicTo(c.c1x, c.c1y, c.c2x, c.c2y, c.x, c.y)
+                    PathData.Cmd.Close -> close()
+                }
+            }
+        }
     }
 }

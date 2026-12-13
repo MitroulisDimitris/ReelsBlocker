@@ -297,7 +297,26 @@ class GardenEngineTest {
                 shapes.filterIsInstance<PlantShapes.Shape.Oval>().forEach {
                     assertTrue("${sp.id} $g $st", it.cx in -10f..130f && it.cy in -10f..165f)
                 }
+                // Every path must parse with our own path parser.
+                shapes.filterIsInstance<PlantShapes.Shape.PathShape>().forEach {
+                    assertTrue(it.d, PathData.parse(it.d).isNotEmpty())
+                }
             }
         }
+    }
+
+    @Test fun pathDataParsesTheCommandsWeUse() {
+        val cmds = PathData.parse("M-10 0 Q-13 -15 -7 -22 L-2 -13 C1 2 3 4 5 6 Z")
+        assertEquals(PathData.Cmd.Move(-10f, 0f), cmds[0])
+        assertEquals(PathData.Cmd.Quad(-13f, -15f, -7f, -22f), cmds[1])
+        assertEquals(PathData.Cmd.Line(-2f, -13f), cmds[2])
+        assertEquals(PathData.Cmd.Cubic(1f, 2f, 3f, 4f, 5f, 6f), cmds[3])
+        assertEquals(PathData.Cmd.Close, cmds[4])
+        assertEquals(PathData.Cmd.Line(1.5f, .5f), PathData.parse("M0 0 1.5,.5")[1])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pathDataRejectsCommandsWeDontDraw() {
+        PathData.parse("M0 0 a5 5 0 0 1 10 0")
     }
 }
