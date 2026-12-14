@@ -168,6 +168,36 @@ class ReelsAccessibilityService : AccessibilityService() {
     }
 
     private var feedCovers: FeedVideoCovers? = null
+    private var evalScrollOffset = 0f
+    /** True while the home feed is showing with its videos covered. */
+    @Volatile private var coversActive = false
+    private val coverReadPending = AtomicBoolean(false)
+    private var coverTop = 0
+    private var coverBottom = 0
+
+    @Volatile private var lastScrollAt = 0L
+
+    /** True while the feed is moving (a scroll event in the last moment). */
+    private fun feedScrolling() = SystemClock.uptimeMillis() - lastScrollAt < SCROLL_SETTLE_MS
+
+    /**
+     * The quick reading while the feed moves: one lookup, just where the videos are now
+     * (a few ms, against ~200 for a full reading). It repeats every frame until the feed
+     * settles. Worker thread.
+     */
+    private val coverRead = object : Runnable {
+        override fun run() {
+            if (!coversActive) { coverReadPending.set(false); return }
+            val root = rootInActiveWindow
+            if (root != null && root.packageName?.toString() == INSTAGRAM_PACKAGE) {
+                val rects = nodeMatcher.videosOnScreen(root)
+                val at = feedCovers?.scrollOffset() ?: 0f
+                if (coversActive) feedCovers?.show(rects, at, coverTop, coverBottom)
+            }
+            if (feedScrolling()) workerHandler.postDelayed(this, 16L)
+            else coverReadPending.set(false)
+        }
+    }
 
     /**
      * Home-feed videos: covered while Reels are closed (no window, no unlocked minutes,
@@ -176,8 +206,14 @@ class ReelsAccessibilityService : AccessibilityService() {
     private fun updateFeedCovers(eval: Evaluation) {
         val closed = eval.feedVideos.isNotEmpty() &&
             !scheduleEngine.isWindowOpenNow() && availableBudget() == null
+        // In the feed with Reels closed, keep following the scroll even between videos.
+        coversActive = eval.inHomeFeed &&
+            !scheduleEngine.isWindowOpenNow() && availableBudget() == null
+        coverTop = 0
+        coverBottom = eval.tabBarTop ?: resources.displayMetrics.heightPixels
         if (closed) {
-            feedCovers?.show(eval.feedVideos, 0, eval.tabBarTop ?: resources.displayMetrics.heightPixels)
+            // While the feed moves, the quick reading places the covers; this one is stale.
+            if (!feedScrolling()) feedCovers?.show(eval.feedVideos, evalScrollOffset, coverTop, coverBottom)
         } else if (feedCovers?.isShowing == true) {
             feedCovers?.hide()
         }
@@ -237,6 +273,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
+                coversActive = false
                 feedCovers?.hide()
                 workerHandler.post { stopSpending() }
                 mainHandler.removeCallbacks(grayscaleOff)
@@ -251,6 +288,14 @@ class ReelsAccessibilityService : AccessibilityService() {
             return
         }
 
+        // The feed's scroll events carry how far it moved: the covers follow at once.
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            android.os.Build.VERSION.SDK_INT >= 28 && event.scrollDeltaY != 0) {
+            feedCovers?.onScrolled(event.scrollDeltaY)
+            // While the feed moves, follow it frame by frame with the quick reading.
+            lastScrollAt = SystemClock.uptimeMillis()
+            if (coversActive && coverReadPending.compareAndSet(false, true)) workerHandler.post(coverRead)
+        }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             sessionPill?.setInInstagram(true)
             mainHandler.removeCallbacks(grayscaleOff)
@@ -275,6 +320,8 @@ class ReelsAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != INSTAGRAM_PACKAGE) return
         var eval = nodeMatcher.evaluate(root)
+        // Where the feed was when the videos were read, the reading's last step (see FeedVideoCovers).
+        evalScrollOffset = feedCovers?.scrollOffset() ?: 0f
         // A long-press preview sits in Instagram's main window while its pop-up menu is the
         // active one, so look under the pop-up too.
         if (eval.context == BlockContext.NONE && reelPreviewUnderPopup(root)) {
@@ -337,6 +384,7 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
 
         cancelPendingHide()
+        coversActive = false
         if (feedCovers?.isShowing == true) feedCovers?.hide()
 
         // A reel opened from a chat (the chat was on screen moments ago): let it play.
@@ -454,6 +502,8 @@ class ReelsAccessibilityService : AccessibilityService() {
 
         private const val SLOW_EVAL_MS = 150L
         private const val TURN_BACK_CHECK_MS = 600L
+        /** The feed counts as moving until this long after its last scroll event. */
+        private const val SCROLL_SETTLE_MS = 300L
         private const val HOME_TAB_ID = "com.instagram.android:id/feed_tab"
         private const val GRAYSCALE_OFF_DELAY_MS = 600L
 

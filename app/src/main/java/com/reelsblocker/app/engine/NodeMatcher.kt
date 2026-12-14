@@ -27,7 +27,8 @@ data class Evaluation(
     val context: BlockContext,
     val tabBarTop: Int?,
     val inChat: Boolean = false,
-    val feedVideos: List<Rect> = emptyList()
+    val feedVideos: List<Rect> = emptyList(),
+    val inHomeFeed: Boolean = false
 )
 
 /**
@@ -73,7 +74,8 @@ class NodeMatcher(config: JSONObject) {
 
         // 4. No reel: note whether a chat is open, so a reel opened from it can be let through.
         val inChat = chatIds.any { id -> root.find(id).any { it.isVisibleToUser } }
-        return Evaluation(BlockContext.NONE, tabBarTop, inChat, if (inChat) emptyList() else feedVideos(root))
+        val home = !inChat && homeTabIds.any { id -> root.find(id).any { it.isSelected } }
+        return Evaluation(BlockContext.NONE, tabBarTop, inChat, if (home) videosOnScreen(root) else emptyList(), home)
     }
 
     /**
@@ -87,9 +89,11 @@ class NodeMatcher(config: JSONObject) {
         return peekSoundIds.any { id -> root.find(id).any { it.isVisibleToUser } }
     }
 
-    /** Videos on screen in the home feed (nested containers share bounds; kept once). */
-    private fun feedVideos(root: AccessibilityNodeInfo): List<Rect> {
-        if (homeTabIds.none { id -> root.find(id).any { it.isSelected } }) return emptyList()
+    /**
+     * The home feed's video bounds (nested containers share bounds; kept once), for following a scroll: one lookup, so it's fast. Only
+     * call it while the home feed is known to be showing.
+     */
+    fun videosOnScreen(root: AccessibilityNodeInfo): List<Rect> {
         val out = ArrayList<Rect>()
         for (id in feedVideoIds) for (n in root.find(id)) {
             if (!n.isVisibleToUser) continue
