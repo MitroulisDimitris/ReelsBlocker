@@ -463,9 +463,9 @@ class MainActivity : AppCompatActivity() {
         binding.tvStatusTitle.text = if (ready) "Watching over Reels" else "Not watching yet"
         binding.tvStatusDetail.text = when {
             !ready -> "Give the two permissions below to start"
-            prefs.sessionActiveUntil > System.currentTimeMillis() -> {
-                val min = ((prefs.sessionActiveUntil - System.currentTimeMillis()) / 60_000) + 1
-                "Unlocked for about $min more min"
+            prefs.unlock.leftMs() > 0L -> {
+                val min = (prefs.unlock.leftMs() + 59_999) / 60_000
+                "Unlocked · $min min of Reels left · counts only while watching"
             }
             prefs.allowance.remainingMs() > 0L -> {
                 val left = ((prefs.allowance.remainingMs() + 59_999) / 60_000)

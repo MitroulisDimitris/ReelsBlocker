@@ -52,10 +52,17 @@ class AppPreferences(context: Context) {
         get() = prefs.getInt(KEY_SESSION_DURATION, 5)
         set(value) = prefs.edit().putInt(KEY_SESSION_DURATION, value).apply()
 
-    /** Epoch millis — 0 means no active session */
-    var sessionActiveUntil: Long
-        get() = prefs.getLong(KEY_SESSION_UNTIL, 0L)
-        set(value) = prefs.edit().putLong(KEY_SESSION_UNTIL, value).apply()
+    /** The minutes bought by unlocking with a reason; spent only while watching. */
+    val unlock: com.reelsblocker.app.engine.UnlockBudget by lazy {
+        com.reelsblocker.app.engine.UnlockBudget(object : com.reelsblocker.app.engine.UnlockBudget.Store {
+            override var leftMs: Long
+                get() = prefs.getLong("unlock_left_ms", 0L)
+                set(v) { prefs.edit().putLong("unlock_left_ms", v).apply() }
+            override var day: String?
+                get() = prefs.getString("unlock_day", null)
+                set(v) { prefs.edit().putString("unlock_day", v).apply() }
+        })
+    }
 
     /** True while the block screen has muted media; written synchronously so a crash can't lose it. */
     var mutedByBlock: Boolean
@@ -150,7 +157,6 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_BLOCK_MODE_TS   = "pending_block_mode_ts"
         private const val KEY_SCHEDULE_MODE           = "schedule_mode"
         private const val KEY_SESSION_DURATION        = "session_duration_min"
-        private const val KEY_SESSION_UNTIL           = "session_active_until"
         private const val KEY_WINDOW_START_H          = "window_start_h"
         private const val KEY_WINDOW_START_M          = "window_start_m"
         private const val KEY_WINDOW_END_H            = "window_end_h"

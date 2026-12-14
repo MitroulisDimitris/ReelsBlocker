@@ -12,76 +12,41 @@ import android.widget.TextView
 import com.reelsblocker.app.R
 
 /**
- * The small countdown shown over Instagram while an unlocked session runs, or while
- * the daily allowance is being spent ("12:40 left today").
+ * The small countdown shown over Instagram while unlocked minutes ("4:58 left") or the
+ * daily allowance ("12:40 left today") are being spent, i.e. while a reel is on screen.
  *
  * It lives in the accessibility service because only that service may add a
  * TYPE_ACCESSIBILITY_OVERLAY window. That window type needs no extra permission
- * and stays above Instagram. When the session ends, [onExpired] runs so the
- * service can re-check the screen and block again straight away.
+ * and stays above Instagram. The service does the counting and calls [show].
  */
-class SessionPill(
-    private val service: AccessibilityService,
-    private val onExpired: () -> Unit
-) {
+class SessionPill(private val service: AccessibilityService) {
     private val main = Handler(Looper.getMainLooper())
     private val wm = service.getSystemService(AccessibilityService.WINDOW_SERVICE) as WindowManager
 
     private var view: View? = null
-    private var until = 0L
     private var inInstagram = true
-    private var allowanceShown = false
+    private var shown = false
     // Reels drop off screen for a moment while swiping; don't flicker the pill.
-    private val hideAllowance = Runnable {
-        allowanceShown = false
-        if (until == 0L) removeNow()
-    }
-
-    private val tick = object : Runnable {
-        override fun run() {
-            val left = until - System.currentTimeMillis()
-            if (left <= 0) {
-                removeNow()
-                onExpired()
-                return
-            }
-            view?.findViewById<TextView>(R.id.tv_timer)?.text = format(left)
-            main.postDelayed(this, 1000L - (left % 1000L).coerceAtMost(999L))
-        }
-    }
-
-    /** Starts (or restarts) the countdown to [untilMs]. Safe to call from any thread. */
-    fun start(untilMs: Long) {
-        main.post {
-            until = untilMs
-            main.removeCallbacks(tick)
-            if (until > System.currentTimeMillis()) {
-                ensureView()
-                applyVisibility()
-                tick.run()
-            }
-        }
-    }
+    private val hideLater = Runnable { removeNow() }
 
     /**
-     * Shows what's left of today's allowance while it's being spent; null hides it after a
-     * short grace. An unlocked session's countdown takes precedence. Safe from any thread.
+     * Shows [leftMs] ("4:58 left" + [suffix]); null hides it after a short grace.
+     * Safe from any thread.
      */
-    fun showAllowance(leftMs: Long?) {
+    fun show(leftMs: Long?, suffix: String = "") {
         main.post {
-            if (until > System.currentTimeMillis()) return@post
             if (leftMs == null) {
-                if (allowanceShown) {
-                    main.removeCallbacks(hideAllowance)
-                    main.postDelayed(hideAllowance, 1200L)
+                if (shown) {
+                    main.removeCallbacks(hideLater)
+                    main.postDelayed(hideLater, 1200L)
                 }
                 return@post
             }
-            main.removeCallbacks(hideAllowance)
+            main.removeCallbacks(hideLater)
             ensureView()
             applyVisibility()
-            allowanceShown = true
-            view?.findViewById<TextView>(R.id.tv_timer)?.text = format(leftMs) + " today"
+            shown = true
+            view?.findViewById<TextView>(R.id.tv_timer)?.text = format(leftMs) + suffix
         }
     }
 
@@ -98,10 +63,8 @@ class SessionPill(
     }
 
     private fun removeNow() {
-        main.removeCallbacks(tick)
-        main.removeCallbacks(hideAllowance)
-        allowanceShown = false
-        until = 0L
+        main.removeCallbacks(hideLater)
+        shown = false
         view?.let {
             try { wm.removeView(it) } catch (_: Exception) { }
         }

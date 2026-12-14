@@ -135,16 +135,11 @@ class SeedPickerSheet(
         val now = System.currentTimeMillis()
         val schedule = com.reelsblocker.app.engine.ScheduleEngine(context)
         if (schedule.reelsOpenDuring(now, now + m * engine.minuteMs)) {
-            val prefs = com.reelsblocker.app.data.AppPreferences(context)
-            showError(
-                if (prefs.sessionActiveUntil > now) {
-                    "Reels are unlocked until ${GardenText.hhmm(prefs.sessionActiveUntil)}. Plant once that time is up."
-                } else {
-                    "Your Reels window opens during this stretch. Pick a shorter one, or plant after it."
-                }
-            )
+            showError("Your Reels window opens during this stretch. Pick a shorter one, or plant after it.")
             return
         }
+        // Planting is a promise to stay off Reels: unlocked minutes left over end here.
+        com.reelsblocker.app.data.AppPreferences(context).unlock.end()
         plantButton.isEnabled = false
         scope.launch {
             val result = withContext(Dispatchers.IO) { engine.startStretch(sp.id) }

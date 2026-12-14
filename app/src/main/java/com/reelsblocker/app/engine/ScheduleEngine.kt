@@ -19,12 +19,10 @@ class ScheduleEngine(private val context: Context) {
     private val prefs = AppPreferences(context)
 
     /**
-     * Returns true if Reels access is permitted at this moment.
-     * Does NOT check whether an overlay should show — that is the service's job.
+     * True while the daily Reels window is open. Unlocked minutes and the daily allowance
+     * are spent separately, by the service, only while a reel is on screen.
      */
-    fun isAccessAllowedNow(): Boolean {
-        // An unlocked session (the reason + breathing flow) counts in every schedule mode.
-        if (prefs.sessionActiveUntil > System.currentTimeMillis()) return true
+    fun isWindowOpenNow(): Boolean {
         return when (prefs.scheduleMode) {
             ScheduleMode.SESSION -> false
             ScheduleMode.WINDOW -> isWithin(LocalTime.now(), prefs.windowStart, prefs.windowEnd)
@@ -32,11 +30,11 @@ class ScheduleEngine(private val context: Context) {
     }
 
     /**
-     * Would Reels be open at any point between [fromMs] and [toMs] without an unlock?
+     * Would the Reels window open at any point between [fromMs] and [toMs]?
      * A garden stretch must not grow through that time, or it would grow while Reels play.
+     * (Unlocked minutes left over are ended when planting, so they don't count here.)
      */
     fun reelsOpenDuring(fromMs: Long, toMs: Long): Boolean {
-        if (prefs.sessionActiveUntil > fromMs) return true
         if (prefs.scheduleMode != ScheduleMode.WINDOW) return false
         val zone = java.time.ZoneId.systemDefault()
         var t = fromMs

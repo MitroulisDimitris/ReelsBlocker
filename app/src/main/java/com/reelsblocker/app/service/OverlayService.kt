@@ -400,11 +400,9 @@ class OverlayService : Service() {
                 accessGranted = true
             ))
         }
-        val until = System.currentTimeMillis() + (minutes * 60_000L)
-        prefs.sessionActiveUntil = until
-
-        // Countdown pill over Instagram; blocks again the moment the session ends.
-        ReelsAccessibilityService.instance?.startSession(until)
+        // Minutes to watch, spent only while a reel is on screen (the pill counts them down).
+        prefs.unlock.start(minutes)
+        ReelsAccessibilityService.instance?.onUnlocked()
 
         // Unlocking is the garden's stake: a sprout that's still growing wilts.
         val appContext = applicationContext

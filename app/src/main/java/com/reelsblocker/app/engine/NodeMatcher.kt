@@ -20,8 +20,15 @@ enum class BlockContext {
 /**
  * Result of one evaluation. [tabBarTop] is the y of Instagram's bottom nav, or null if hidden.
  * [inChat] is true when no reel is showing and a direct-message chat is on screen.
+ * [feedVideos] are the screen bounds of the videos showing in the home feed, if that's
+ * where the user is.
  */
-data class Evaluation(val context: BlockContext, val tabBarTop: Int?, val inChat: Boolean = false)
+data class Evaluation(
+    val context: BlockContext,
+    val tabBarTop: Int?,
+    val inChat: Boolean = false,
+    val feedVideos: List<Rect> = emptyList()
+)
 
 /**
  * Detects Reels in Instagram's accessibility tree.
@@ -41,6 +48,8 @@ class NodeMatcher(config: JSONObject) {
     private val reelViewerIds = config.ids("reel_viewer_ids", DEFAULT_REEL_VIEWER_IDS)
     private val tabBarIds     = config.ids("tab_bar_ids", DEFAULT_TAB_BAR_IDS)
     private val chatIds       = config.ids("direct_thread_ids", DEFAULT_CHAT_IDS)
+    private val homeTabIds    = config.ids("home_tab_ids", DEFAULT_HOME_TAB_IDS)
+    private val feedVideoIds  = config.ids("feed_video_ids", DEFAULT_FEED_VIDEO_IDS)
     private val peekIds       = config.ids("peek_ids", DEFAULT_PEEK_IDS)
     private val peekSoundIds  = config.ids("peek_sound_ids", DEFAULT_PEEK_SOUND_IDS)
     private val peekPhotoIds  = config.ids("peek_photo_ids", DEFAULT_PEEK_PHOTO_IDS)
@@ -64,7 +73,7 @@ class NodeMatcher(config: JSONObject) {
 
         // 4. No reel: note whether a chat is open, so a reel opened from it can be let through.
         val inChat = chatIds.any { id -> root.find(id).any { it.isVisibleToUser } }
-        return Evaluation(BlockContext.NONE, tabBarTop, inChat)
+        return Evaluation(BlockContext.NONE, tabBarTop, inChat, if (inChat) emptyList() else feedVideos(root))
     }
 
     /**
@@ -76,6 +85,19 @@ class NodeMatcher(config: JSONObject) {
         if (peekIds.none { id -> root.find(id).any { it.isVisibleToUser } }) return false
         if (peekPhotoIds.any { id -> root.find(id).any { it.isVisibleToUser } }) return false
         return peekSoundIds.any { id -> root.find(id).any { it.isVisibleToUser } }
+    }
+
+    /** Videos on screen in the home feed (nested containers share bounds; kept once). */
+    private fun feedVideos(root: AccessibilityNodeInfo): List<Rect> {
+        if (homeTabIds.none { id -> root.find(id).any { it.isSelected } }) return emptyList()
+        val out = ArrayList<Rect>()
+        for (id in feedVideoIds) for (n in root.find(id)) {
+            if (!n.isVisibleToUser) continue
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (r.height() > 0 && out.none { it == r }) out += r
+        }
+        return out
     }
 
     private fun tabBarTop(root: AccessibilityNodeInfo): Int? {
@@ -104,6 +126,8 @@ class NodeMatcher(config: JSONObject) {
         private val DEFAULT_REELS_TAB_IDS   = listOf("${IG_ID_PREFIX}clips_tab")
         private val DEFAULT_REEL_VIEWER_IDS = listOf("${IG_ID_PREFIX}clips_viewer_view_pager")
         private val DEFAULT_TAB_BAR_IDS     = listOf("${IG_ID_PREFIX}tab_bar")
+        private val DEFAULT_HOME_TAB_IDS    = listOf("${IG_ID_PREFIX}feed_tab")
+        private val DEFAULT_FEED_VIDEO_IDS  = listOf("${IG_ID_PREFIX}video_container")
         private val DEFAULT_PEEK_IDS        = listOf("${IG_ID_PREFIX}peek_container")
         private val DEFAULT_PEEK_SOUND_IDS  = listOf("${IG_ID_PREFIX}indicator")
         private val DEFAULT_PEEK_PHOTO_IDS  = listOf("${IG_ID_PREFIX}row_feed_photo_imageview")

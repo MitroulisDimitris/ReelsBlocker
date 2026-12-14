@@ -59,16 +59,38 @@ class ReelsAccessibilityService : AccessibilityService() {
         evaluateNow()
     }
 
-    // ── Daily allowance (worker thread) ─────────────────────────────────────────
+    // ── Watching time (worker thread) ───────────────────────────────────────────
+    /**
+     * What's being spent while a reel is on screen: minutes bought by unlocking with a
+     * reason, or else today's allowance. Both count only while watching.
+     */
+    private enum class Budget { UNLOCK, ALLOWANCE }
+
+    private fun budgetLeft(b: Budget): Long = when (b) {
+        Budget.UNLOCK -> prefs.unlock.leftMs()
+        Budget.ALLOWANCE -> prefs.allowance.remainingMs()
+    }
+
+    /** The budget to spend now, if any is left. Unlocked minutes go first. */
+    private fun availableBudget(): Budget? = when {
+        prefs.unlock.leftMs() > 0L -> Budget.UNLOCK
+        prefs.allowance.remainingMs() > 0L -> Budget.ALLOWANCE
+        else -> null
+    }
+
+    private fun showPill(b: Budget, left: Long) =
+        sessionPill?.show(left, if (b == Budget.ALLOWANCE) " today" else "")
+
     /** elapsedRealtime when the current stretch of watching started counting; 0 = not spending. */
     private var spendingSince = 0L
-    private val allowanceTick = object : Runnable {
+    private var spending: Budget? = null
+    private val spendTick = object : Runnable {
         override fun run() {
-            if (spendingSince == 0L) return
-            val left = chargeAllowance()
-            sessionPill?.showAllowance(left)
+            val b = spending ?: return
+            val left = charge()
+            showPill(b, left)
             if (left <= 0L) {
-                // Used up: the next evaluation shows the block screen.
+                // Used up: the next evaluation moves on to the allowance, or blocks.
                 stopSpending()
                 requestEvaluation()
             } else {
@@ -77,27 +99,34 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Adds the time since the last charge to today's use. Returns what's left. */
-    private fun chargeAllowance(): Long {
+    /** Charges the time since the last charge to the budget being spent. Returns what's left. */
+    private fun charge(): Long {
+        val b = spending ?: return 0L
         val now = SystemClock.elapsedRealtime()
         val delta = now - spendingSince
         spendingSince = now
-        return prefs.allowance.spend(delta)
+        return when (b) {
+            Budget.UNLOCK -> prefs.unlock.spend(delta)
+            Budget.ALLOWANCE -> prefs.allowance.spend(delta)
+        }
     }
 
-    private fun startSpending() {
-        if (spendingSince != 0L) return
+    private fun startSpending(b: Budget) {
+        if (spending == b) return
+        if (spending != null) stopSpending()
+        spending = b
         spendingSince = SystemClock.elapsedRealtime()
-        sessionPill?.showAllowance(prefs.allowance.remainingMs())
-        workerHandler.postDelayed(allowanceTick, 1000L)
+        showPill(b, budgetLeft(b))
+        workerHandler.postDelayed(spendTick, 1000L)
     }
 
     private fun stopSpending() {
-        if (spendingSince == 0L) return
-        chargeAllowance()
+        if (spending == null) return
+        charge()
+        spending = null
         spendingSince = 0L
-        workerHandler.removeCallbacks(allowanceTick)
-        sessionPill?.showAllowance(null)
+        workerHandler.removeCallbacks(spendTick)
+        sessionPill?.show(null)
     }
 
     // Debounced hide for the fullscreen viewer, whose tree briefly drops out
@@ -133,18 +162,29 @@ class ReelsAccessibilityService : AccessibilityService() {
 
         startService(Intent(this, OverlayService::class.java))
 
-        sessionPill = SessionPill(this) { requestEvaluation() }
-        // A session that was running before the service restarted keeps counting down.
-        if (prefs.sessionActiveUntil > System.currentTimeMillis()) {
-            sessionPill?.start(prefs.sessionActiveUntil)
-        }
+        sessionPill = SessionPill(this)
+        feedCovers = FeedVideoCovers(this)
         instance = this
     }
 
-    /** Called when the user unlocks with a reason: count down, then block again. */
-    fun startSession(untilMs: Long) {
-        sessionPill?.start(untilMs)
+    private var feedCovers: FeedVideoCovers? = null
+
+    /**
+     * Home-feed videos: covered while Reels are closed (no window, no unlocked minutes,
+     * none of today's allowance left). Worker thread.
+     */
+    private fun updateFeedCovers(eval: Evaluation) {
+        val closed = eval.feedVideos.isNotEmpty() &&
+            !scheduleEngine.isWindowOpenNow() && availableBudget() == null
+        if (closed) {
+            feedCovers?.show(eval.feedVideos, 0, eval.tabBarTop ?: resources.displayMetrics.heightPixels)
+        } else if (feedCovers?.isShowing == true) {
+            feedCovers?.hide()
+        }
     }
+
+    /** Called when the user unlocks with a reason: the reel on screen starts spending it. */
+    fun onUnlocked() = requestEvaluation()
 
     /**
      * "Turn back" on the block screen: back to where the user was in Instagram, not out of it.
@@ -197,6 +237,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 pkg != null && (ownScreen || pkg !in HIDE_IGNORE_PACKAGES) && !isKeyboard(pkg)) {
                 sessionPill?.setInInstagram(false)
+                feedCovers?.hide()
                 workerHandler.post { stopSpending() }
                 mainHandler.removeCallbacks(grayscaleOff)
                 mainHandler.postDelayed(grayscaleOff, GRAYSCALE_OFF_DELAY_MS)
@@ -271,6 +312,7 @@ class ReelsAccessibilityService : AccessibilityService() {
         if (context == BlockContext.NONE) {
             if (eval.inChat != lastScreenWasChat) Log.d(LOG_TAG, "handle: in a chat = ${eval.inChat}")
             lastScreenWasChat = eval.inChat
+            updateFeedCovers(eval)
             // Back in the chat keeps the mark; anywhere else clears it.
             reelFromChat = reelFromChat && eval.inChat
             // No reel on screen: the allowance pauses.
@@ -295,6 +337,7 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
 
         cancelPendingHide()
+        if (feedCovers?.isShowing == true) feedCovers?.hide()
 
         // A reel opened from a chat (the chat was on screen moments ago): let it play.
         if (context == BlockContext.HOME_REEL &&
@@ -307,8 +350,8 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
         reelFromChat = false
 
-        // Access allowed (schedule window or active intention session) — don't block.
-        if (scheduleEngine.isAccessAllowedNow()) {
+        // The daily Reels window is open: nothing to block or count.
+        if (scheduleEngine.isWindowOpenNow()) {
             stopSpending()
             if (lastBlockContext != BlockContext.NONE) {
                 Log.d(LOG_TAG, "handle: access allowed, hide")
@@ -317,10 +360,12 @@ class ReelsAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Today's allowance: Reels just play, and the clock runs while a reel is on screen.
-        if (prefs.allowance.remainingMs() > 0L) {
+        // Unlocked minutes, else today's allowance: Reels just play, and the clock runs
+        // only while a reel is on screen.
+        val budget = availableBudget()
+        if (budget != null) {
             if (lastBlockContext != BlockContext.NONE) hideOverlay()
-            startSpending()
+            startSpending(budget)
             return
         }
         stopSpending()
@@ -375,17 +420,19 @@ class ReelsAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         OverlayService.hide(this)
+        feedCovers?.hide()
         Grayscale.restore(this)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        feedCovers?.hide()
         mainHandler.removeCallbacks(grayscaleOff)
         Grayscale.restore(this)
         if (instance === this) instance = null
         sessionPill?.stop()
         if (::workerHandler.isInitialized) {
-            if (spendingSince != 0L) chargeAllowance()
+            if (spending != null) charge()
             workerHandler.removeCallbacksAndMessages(null)
             workerThread.quitSafely()
         }
