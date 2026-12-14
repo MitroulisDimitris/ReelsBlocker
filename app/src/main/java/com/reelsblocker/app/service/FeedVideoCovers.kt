@@ -23,11 +23,11 @@ import com.reelsblocker.app.R
  * over it instead. The window ignores touches: scrolling and everything else go straight
  * through to Instagram. Rects are in screen coordinates.
  *
- * Keeping up with a fast scroll: reading the screen takes ~200 ms, far too slow to follow a
- * fling. So the covers move with the feed's own scroll events ([onScrolled], which arrive
- * about every 110 ms carrying how far the feed moved), glide on at the current speed in
- * between, and every screen reading is shifted by how far the feed scrolled while it was
- * being taken ([scrollOffset] when the reading started).
+ * Keeping up with a scroll: the service re-reads where the videos are every frame while
+ * the feed moves (a quick lookup, a few ms). Comparing one reading with the last gives
+ * how fast the feed is moving, so each frame draws the covers where the videos are by
+ * then, not where they were when read. A video cut off by the top or bottom of the feed
+ * keeps that edge pinned there; only edges that are really on screen move.
  */
 class FeedVideoCovers(private val service: AccessibilityService) {
 
@@ -35,47 +35,74 @@ class FeedVideoCovers(private val service: AccessibilityService) {
     private val wm = service.getSystemService(AccessibilityService.WINDOW_SERVICE) as WindowManager
     private var view: CoverView? = null
 
-    // Scroll tracking. Written on the main thread, read from the worker too.
-    @Volatile private var scrolled = 0f          // total dy reported so far
-    @Volatile private var velocity = 0f          // px per ms, from the last two reports
-    @Volatile private var lastReportAt = 0L      // uptimeMillis
+    // Main thread only.
+    private var velocity = 0f            // px/ms on screen; negative while content moves up
+    private var lastRects: List<Rect> = emptyList()
+    private var lastReadAt = 0L
+    private var scrollingUntil = 0L
 
     /**
-     * How far the feed has scrolled by now: what's been reported plus a guess for the
-     * motion since (the reports trail the real scroll). Any thread.
+     * A scroll event from the feed ([dy] px since the last one). Until two readings give a
+     * real speed, it gives a first guess. Any thread.
      */
-    fun scrollOffset(): Float {
-        val since = (SystemClock.uptimeMillis() - lastReportAt).coerceIn(0L, MAX_GLIDE_MS)
-        return scrolled + velocity * since
-    }
-
-    /** A scroll event from the feed: it moved [dy] px since the last one. Main thread. */
     fun onScrolled(dy: Int) {
-        val now = SystemClock.uptimeMillis()
-        val gap = now - lastReportAt
-        // Continue from where the glide had got to, so the covers never jump backwards.
-        val shown = scrollOffset()
-        scrolled += dy
-        velocity = if (gap in 1..300) dy / gap.toFloat() else dy / 110f
-        // A report means motion up to now is accounted for; whatever the glide overshot
-        // is absorbed by starting the next glide from the larger of the two.
-        if ((dy > 0 && shown > scrolled) || (dy < 0 && shown < scrolled)) scrolled = shown
-        lastReportAt = now
-        view?.postInvalidateOnAnimation()
-    }
-
-    /**
-     * Covers [rects] (read when the feed had scrolled [atOffset]), clipped to the feed
-     * between [top] and [bottom]. Empty hides. Any thread.
-     */
-    fun show(rects: List<Rect>, atOffset: Float, top: Int, bottom: Int) {
-        val copy = rects.map { Rect(it) }
         main.post {
-            if (copy.isEmpty()) { removeNow(); return@post }
-            val v = view ?: add() ?: return@post
-            v.set(copy, atOffset, top, bottom)
+            val now = SystemClock.uptimeMillis()
+            scrollingUntil = now + 300L
+            if (now - lastReadAt > 100L) velocity = -dy / 110f
+            view?.postInvalidateOnAnimation()
         }
     }
+
+    /**
+     * Covers [rects], read at [readAt] (uptimeMillis), clipped to the feed between [top]
+     * and [bottom]. Empty hides. Any thread.
+     */
+    fun show(rects: List<Rect>, readAt: Long, top: Int, bottom: Int) {
+        val copy = rects.map { Rect(it) }
+        main.post {
+            if (copy.isEmpty()) {
+                lastRects = emptyList(); lastReadAt = readAt
+                removeNow(); return@post
+            }
+            measureSpeed(copy, readAt, top, bottom)
+            val v = view ?: add() ?: return@post
+            v.set(copy, readAt, top, bottom)
+        }
+    }
+
+    /** Speed from how far a video moved since the last reading, by an edge that's on screen. */
+    private fun measureSpeed(rects: List<Rect>, readAt: Long, top: Int, bottom: Int) {
+        val dt = readAt - lastReadAt
+        if (dt in 4L..150L && lastRects.isNotEmpty()) {
+            var best: Float? = null
+            for (n in rects) for (o in lastRects) {
+                val d = when {
+                    n.top > top + EDGE && o.top > top + EDGE -> n.top - o.top
+                    n.bottom < bottom - EDGE && o.bottom < bottom - EDGE -> n.bottom - o.bottom
+                    else -> continue
+                }
+                if (kotlin.math.abs(d) > 400) continue
+                if (best == null || kotlin.math.abs(d) < kotlin.math.abs(best)) best = d.toFloat()
+            }
+            best?.let { velocity = 0.3f * velocity + 0.7f * (it / dt) }
+        } else if (dt > 150L && SystemClock.uptimeMillis() > scrollingUntil) {
+            velocity = 0f
+        }
+        lastRects = rects
+        lastReadAt = readAt
+    }
+
+    /** Where the feed has moved since [readAt], for drawing now. Main thread. */
+    private fun shiftSince(readAt: Long): Float {
+        if (velocity == 0f) return 0f
+        val now = SystemClock.uptimeMillis()
+        if (now > scrollingUntil && now - lastReadAt > 150L) { velocity = 0f; return 0f }
+        val dt = (now - readAt + LEAD_MS).coerceIn(0L, MAX_EXTRAPOLATE_MS)
+        return velocity * dt
+    }
+
+    private fun stillMoving() = velocity != 0f
 
     fun hide() = main.post { removeNow() }
 
@@ -108,7 +135,7 @@ class FeedVideoCovers(private val service: AccessibilityService) {
     private class CoverView(context: Context, private val covers: FeedVideoCovers) : View(context) {
         private val d = resources.displayMetrics.density
         private var rects: List<Rect> = emptyList()
-        private var atOffset = 0f
+        private var readAt = 0L
         private var top = 0
         private var bottom = 0
         private val loc = IntArray(2)
@@ -136,8 +163,8 @@ class FeedVideoCovers(private val service: AccessibilityService) {
 
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
-        fun set(rects: List<Rect>, atOffset: Float, top: Int, bottom: Int) {
-            this.rects = rects; this.atOffset = atOffset; this.top = top; this.bottom = bottom
+        fun set(rects: List<Rect>, readAt: Long, top: Int, bottom: Int) {
+            this.rects = rects; this.readAt = readAt; this.top = top; this.bottom = bottom
             invalidate()
         }
 
@@ -146,11 +173,14 @@ class FeedVideoCovers(private val service: AccessibilityService) {
             getLocationOnScreen(loc)
             canvas.save()
             canvas.translate(-loc[0].toFloat(), -loc[1].toFloat())
-            // How far the feed has moved since these rects were read.
-            val shift = (covers.scrollOffset() - atOffset).toInt()
+            // How far the feed has moved since these rects were read. Edges cut off by the
+            // feed's top or bottom stay put: the video goes on past them.
+            val shift = covers.shiftSince(readAt).toInt()
             for (rect in rects) {
-                val t = maxOf(rect.top - shift, top)
-                val b = minOf(rect.bottom - shift, bottom)
+                val topCut = rect.top <= top + EDGE
+                val bottomCut = rect.bottom >= bottom - EDGE
+                val t = maxOf(if (topCut) rect.top else rect.top + shift, top)
+                val b = minOf(if (bottomCut) rect.bottom else rect.bottom + shift, bottom)
                 if (b <= t) continue
                 canvas.drawRect(rect.left.toFloat(), t.toFloat(), rect.right.toFloat(), b.toFloat(), fill)
                 // The label sits in the middle of the visible part, if there's room for it.
@@ -167,13 +197,17 @@ class FeedVideoCovers(private val service: AccessibilityService) {
                 canvas.drawText("Reels are closed for now", cx, cy + 42 * d, sub)
             }
             canvas.restore()
-            // Keep gliding while the feed is still moving.
-            if (SystemClock.uptimeMillis() - covers.lastReportAt < MAX_GLIDE_MS) postInvalidateOnAnimation()
+            // Keep drawing every frame while the feed is still moving.
+            if (covers.stillMoving()) postInvalidateOnAnimation()
         }
     }
 
     companion object {
-        /** Glide no further than one report interval past the last report. */
-        private const val MAX_GLIDE_MS = 130L
+        /** An edge this close to the feed's top or bottom counts as cut off there. */
+        private const val EDGE = 3
+        /** Draw a little ahead: the frame we draw reaches the screen slightly later. */
+        private const val LEAD_MS = 8L
+        /** Never extrapolate further than this past a reading. */
+        private const val MAX_EXTRAPOLATE_MS = 90L
     }
 }

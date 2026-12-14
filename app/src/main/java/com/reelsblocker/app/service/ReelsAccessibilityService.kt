@@ -168,12 +168,21 @@ class ReelsAccessibilityService : AccessibilityService() {
     }
 
     private var feedCovers: FeedVideoCovers? = null
-    private var evalScrollOffset = 0f
+    private var evalReadAt = 0L
     /** True while the home feed is showing with its videos covered. */
     @Volatile private var coversActive = false
     private val coverReadPending = AtomicBoolean(false)
     private var coverTop = 0
     private var coverBottom = 0
+
+    /** Instagram's feed starts below the status bar; videos are cut off there. */
+    private val statusBarHeight: Int by lazy { readStatusBarHeight() }
+
+    @android.annotation.SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun readStatusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
+    }
 
     @Volatile private var lastScrollAt = 0L
 
@@ -191,8 +200,7 @@ class ReelsAccessibilityService : AccessibilityService() {
             val root = rootInActiveWindow
             if (root != null && root.packageName?.toString() == INSTAGRAM_PACKAGE) {
                 val rects = nodeMatcher.videosOnScreen(root)
-                val at = feedCovers?.scrollOffset() ?: 0f
-                if (coversActive) feedCovers?.show(rects, at, coverTop, coverBottom)
+                if (coversActive) feedCovers?.show(rects, SystemClock.uptimeMillis(), coverTop, coverBottom)
             }
             if (feedScrolling()) workerHandler.postDelayed(this, 16L)
             else coverReadPending.set(false)
@@ -209,11 +217,11 @@ class ReelsAccessibilityService : AccessibilityService() {
         // In the feed with Reels closed, keep following the scroll even between videos.
         coversActive = eval.inHomeFeed &&
             !scheduleEngine.isWindowOpenNow() && availableBudget() == null
-        coverTop = 0
+        coverTop = statusBarHeight
         coverBottom = eval.tabBarTop ?: resources.displayMetrics.heightPixels
         if (closed) {
             // While the feed moves, the quick reading places the covers; this one is stale.
-            if (!feedScrolling()) feedCovers?.show(eval.feedVideos, evalScrollOffset, coverTop, coverBottom)
+            if (!feedScrolling()) feedCovers?.show(eval.feedVideos, evalReadAt, coverTop, coverBottom)
         } else if (feedCovers?.isShowing == true) {
             feedCovers?.hide()
         }
@@ -320,8 +328,8 @@ class ReelsAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != INSTAGRAM_PACKAGE) return
         var eval = nodeMatcher.evaluate(root)
-        // Where the feed was when the videos were read, the reading's last step (see FeedVideoCovers).
-        evalScrollOffset = feedCovers?.scrollOffset() ?: 0f
+        // When the videos were read: the reading's last step (see FeedVideoCovers).
+        evalReadAt = SystemClock.uptimeMillis()
         // A long-press preview sits in Instagram's main window while its pop-up menu is the
         // active one, so look under the pop-up too.
         if (eval.context == BlockContext.NONE && reelPreviewUnderPopup(root)) {
