@@ -23,7 +23,6 @@ import com.reelsblocker.app.data.BlockMode
 import com.reelsblocker.app.data.PeriodStats
 import com.reelsblocker.app.data.Stats
 import com.reelsblocker.app.data.entities.IntentionEntry
-import com.reelsblocker.app.data.entities.StrugglingEntry
 import com.reelsblocker.app.engine.BlockContext
 import com.reelsblocker.app.ui.BreathingOverlayView
 import kotlinx.coroutines.CoroutineScope
@@ -153,13 +152,6 @@ class OverlayService : Service() {
 
         view.findViewById<android.view.View>(R.id.btn_turn_back).setOnClickListener { turnBack() }
 
-        // "Having a hard moment?" — logs the moment and says so; nothing else changes.
-        view.findViewById<TextView>(R.id.btn_struggling).setOnClickListener { btn ->
-            scope.launch(Dispatchers.IO) { db.strugglingDao().insert(StrugglingEntry()) }
-            (btn as TextView).text = "Noted. Be gentle with yourself."
-            btn.isEnabled = false
-        }
-
         view.findViewById<android.view.View>(R.id.btn_plant_seed).setOnClickListener { plantSeed() }
 
         val unlock = view.findViewById<android.view.View>(R.id.btn_unlock)
@@ -224,8 +216,8 @@ class OverlayService : Service() {
             back.setTextColor(getColor(R.color.rb_on_sage))
         }
         if (mode == BlockMode.INTENTION_UNLOCK) {
-            unlock.text = if (s != null) "Unlock anyway · your ${GardenText.name(s.speciesId)} will wilt"
-                          else "I have a reason to watch"
+            unlock.text = if (s != null) "Watch anyway · your ${GardenText.name(s.speciesId)} wilts"
+                          else "Watch anyway"
         }
 
         if (s != null) {

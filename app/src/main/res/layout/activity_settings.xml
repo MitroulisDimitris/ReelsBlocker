@@ -77,7 +77,7 @@
                     style="@style/Rb.ChoiceCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Unlock with a reason\nOnce today’s allowance is used: a breathing pause, then you write why. Needed for the garden." />
+                    android:text="Unlock with a reason\nOnce today’s allowance is used you can still watch: a breathing pause, then you write why and pick how long. A growing plant wilts." />
 
                 <RadioButton
                     android:id="@+id/rb_full_block"

@@ -22,7 +22,7 @@ class AppPreferences(context: Context) {
     // ── Block mode ────────────────────────────────────────────────────────────
 
     var blockMode: BlockMode
-        get() = BlockMode.valueOf(prefs.getString(KEY_BLOCK_MODE, BlockMode.FULL_BLOCK.name)!!)
+        get() = BlockMode.valueOf(prefs.getString(KEY_BLOCK_MODE, BlockMode.INTENTION_UNLOCK.name)!!)
         set(value) = prefs.edit().putString(KEY_BLOCK_MODE, value.name).apply()
 
     var pendingBlockMode: PendingChange<BlockMode>?

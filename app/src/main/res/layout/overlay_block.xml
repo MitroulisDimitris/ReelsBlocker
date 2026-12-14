@@ -198,14 +198,8 @@
                 style="@style/Rb.Button.Text"
                 android:layout_width="match_parent"
                 android:layout_marginTop="4dp"
-                android:text="I have a reason to watch" />
+                android:text="Watch anyway" />
 
-            <TextView
-                android:id="@+id/btn_struggling"
-                style="@style/Rb.Button.Text"
-                android:layout_width="match_parent"
-                android:layout_marginTop="4dp"
-                android:text="Having a hard moment? Note it" />
         </LinearLayout>
     </ScrollView>
 
