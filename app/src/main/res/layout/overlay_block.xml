@@ -65,14 +65,11 @@
                     android:gravity="center"
                     android:text="38 more minutes and it blooms." />
 
-                <ProgressBar
+                <com.reelsblocker.app.ui.garden.BranchProgressView
                     android:id="@+id/progress_sprout"
-                    style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="8dp"
-                    android:layout_marginTop="16dp"
-                    android:max="1000"
-                    android:progressDrawable="@drawable/bg_progress_track" />
+                    android:layout_height="22dp"
+                    android:layout_marginTop="16dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

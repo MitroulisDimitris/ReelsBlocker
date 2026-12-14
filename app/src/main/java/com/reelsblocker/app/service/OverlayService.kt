@@ -259,7 +259,7 @@ class OverlayService : Service() {
         view.findViewById<TextView>(R.id.tv_growing_body).text =
             (if (left < 60_000L) "Less than a minute and it blooms." else "${GardenText.left(left)} more and it blooms.") +
                 "\nTurning back keeps it safe."
-        view.findViewById<android.widget.ProgressBar>(R.id.progress_sprout).progress = (p * 1000).toInt()
+        view.findViewById<com.reelsblocker.app.ui.garden.BranchProgressView>(R.id.progress_sprout).progress = (p * 1000).toInt()
     }
 
     /** "Plant a seed": open the app's seed picker and step away from Instagram. */

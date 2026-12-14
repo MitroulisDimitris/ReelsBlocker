@@ -233,7 +233,12 @@ class ReelsAccessibilityService : AccessibilityService() {
         val t0 = SystemClock.uptimeMillis()
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != INSTAGRAM_PACKAGE) return
-        val eval = nodeMatcher.evaluate(root)
+        var eval = nodeMatcher.evaluate(root)
+        // A long-press preview sits in Instagram's main window while its pop-up menu is the
+        // active one, so look under the pop-up too.
+        if (eval.context == BlockContext.NONE && reelPreviewUnderPopup(root)) {
+            eval = Evaluation(BlockContext.HOME_REEL, null)
+        }
         val dt = SystemClock.uptimeMillis() - t0
         if (dt > SLOW_EVAL_MS) Log.w(LOG_TAG, "slow evaluation: ${dt}ms -> ${eval.context}")
         handle(eval)
@@ -246,6 +251,20 @@ class ReelsAccessibilityService : AccessibilityService() {
      */
     private var lastScreenWasChat = false
     private var reelFromChat = false
+
+    /** Instagram's other app windows (under a pop-up), checked for a reel preview. */
+    private fun reelPreviewUnderPopup(active: android.view.accessibility.AccessibilityNodeInfo): Boolean {
+        val others = try { windows } catch (_: Exception) { return false }
+        val activeId = active.windowId
+        for (w in others) {
+            if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            if (w.id == activeId) continue
+            val r = w.root ?: continue
+            if (r.packageName?.toString() != INSTAGRAM_PACKAGE) continue
+            if (nodeMatcher.isReelPreview(r)) return true
+        }
+        return false
+    }
 
     private fun handle(eval: Evaluation) {
         val context = eval.context
