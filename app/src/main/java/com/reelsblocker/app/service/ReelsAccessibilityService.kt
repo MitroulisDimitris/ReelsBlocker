@@ -239,9 +239,21 @@ class ReelsAccessibilityService : AccessibilityService() {
         handle(eval)
     }
 
+    /**
+     * Reels opened from a chat aren't blocked or counted, for now: until swiping past the
+     * one a friend sent can be blocked on its own, blocking it would block the friend too.
+     * Worker thread only.
+     */
+    private var lastScreenWasChat = false
+    private var reelFromChat = false
+
     private fun handle(eval: Evaluation) {
         val context = eval.context
         if (context == BlockContext.NONE) {
+            if (eval.inChat != lastScreenWasChat) Log.d(LOG_TAG, "handle: in a chat = ${eval.inChat}")
+            lastScreenWasChat = eval.inChat
+            // Back in the chat keeps the mark; anywhere else clears it.
+            reelFromChat = reelFromChat && eval.inChat
             // No reel on screen: the allowance pauses.
             stopSpending()
             if (lastBlockContext == BlockContext.NONE) return
@@ -264,6 +276,17 @@ class ReelsAccessibilityService : AccessibilityService() {
         }
 
         cancelPendingHide()
+
+        // A reel opened from a chat (the chat was on screen moments ago): let it play.
+        if (context == BlockContext.HOME_REEL &&
+            (reelFromChat || lastScreenWasChat)) {
+            if (!reelFromChat) Log.d(LOG_TAG, "handle: reel opened from a chat, let it play")
+            reelFromChat = true
+            stopSpending()
+            if (lastBlockContext != BlockContext.NONE) hideOverlay()
+            return
+        }
+        reelFromChat = false
 
         // Access allowed (schedule window or active intention session) — don't block.
         if (scheduleEngine.isAccessAllowedNow()) {

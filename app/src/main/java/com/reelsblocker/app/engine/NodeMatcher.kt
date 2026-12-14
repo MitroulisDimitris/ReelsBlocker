@@ -16,8 +16,11 @@ enum class BlockContext {
     HOME_REEL
 }
 
-/** Result of one evaluation. [tabBarTop] is the y of Instagram's bottom nav, or null if hidden. */
-data class Evaluation(val context: BlockContext, val tabBarTop: Int?)
+/**
+ * Result of one evaluation. [tabBarTop] is the y of Instagram's bottom nav, or null if hidden.
+ * [inChat] is true when no reel is showing and a direct-message chat is on screen.
+ */
+data class Evaluation(val context: BlockContext, val tabBarTop: Int?, val inChat: Boolean = false)
 
 /**
  * Detects Reels in Instagram's accessibility tree.
@@ -36,6 +39,7 @@ class NodeMatcher(config: JSONObject) {
     private val reelsTabIds   = config.ids("reels_tab_ids", DEFAULT_REELS_TAB_IDS)
     private val reelViewerIds = config.ids("reel_viewer_ids", DEFAULT_REEL_VIEWER_IDS)
     private val tabBarIds     = config.ids("tab_bar_ids", DEFAULT_TAB_BAR_IDS)
+    private val chatIds       = config.ids("direct_thread_ids", DEFAULT_CHAT_IDS)
 
     fun evaluate(root: AccessibilityNodeInfo): Evaluation {
         val tabBarTop = tabBarTop(root)
@@ -51,7 +55,9 @@ class NodeMatcher(config: JSONObject) {
             return Evaluation(BlockContext.HOME_REEL, tabBarTop)
         }
 
-        return Evaluation(BlockContext.NONE, tabBarTop)
+        // 3. No reel: note whether a chat is open, so a reel opened from it can be let through.
+        val inChat = chatIds.any { id -> root.find(id).any { it.isVisibleToUser } }
+        return Evaluation(BlockContext.NONE, tabBarTop, inChat)
     }
 
     private fun tabBarTop(root: AccessibilityNodeInfo): Int? {
@@ -80,5 +86,8 @@ class NodeMatcher(config: JSONObject) {
         private val DEFAULT_REELS_TAB_IDS   = listOf("${IG_ID_PREFIX}clips_tab")
         private val DEFAULT_REEL_VIEWER_IDS = listOf("${IG_ID_PREFIX}clips_viewer_view_pager")
         private val DEFAULT_TAB_BAR_IDS     = listOf("${IG_ID_PREFIX}tab_bar")
+        private val DEFAULT_CHAT_IDS        = listOf(
+            "${IG_ID_PREFIX}direct_thread_header", "${IG_ID_PREFIX}thread_view_root"
+        )
     }
 }
